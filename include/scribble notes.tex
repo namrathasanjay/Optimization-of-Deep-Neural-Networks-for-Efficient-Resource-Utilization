@@ -1,0 +1,314 @@
+The convolutional layer is the core building block of a CNN that does most of the computational heavy lifting. It requires a few components, which are input data, a filter, and a feature map. If the input will be a color image with three dimensions a height, width, and depth which correspond to RGB in an image. We also have a feature detector, also known as a kernel or a filter, which will move across the receptive fields of the image, checking if the feature is present. This process is known as a convolution. The feature detector is a two-dimensional (2-D) array of weights, which represents part of the image. While they can vary in size, the filter size is typically a 3x3 matrix; this also determines the size of the receptive field. The filter is then applied to an area of the image, and a dot product is calculated between the input pixels and the filter. This dot product is then fed into an output array. Afterwards, the filter shifts by a stride, repeating the process until the kernel has swept across the entire image. The final output from the series of dot products from the input and the filter is known as a feature map, activation map, or a convolved feature.\\ \\ The weights in the feature detector remain fixed as it moves across the image, which is also known as parameter sharing. Some parameters, like the weight values, adjust during training through the process of backpropagation and gradient descent. However, there are three hyperparameters which affect the volume size of the output that need to be set before the training of the neural network begins. These include:
+\begin{itemize}
+    \item Number of filters:  affects the depth of the output. For example, three distinct filters would yield three different feature maps, creating a depth of three. 
+    \item Stride: is the distance, or number of pixels, that the kernel moves over the input matrix. While stride values of two or greater is rare, a larger stride yields a smaller output.
+    \item Zero-padding: is usually used when the filters do not fit the input image. This sets all elements that fall outside of the input matrix to zero, producing a larger or equally sized output.
+\end{itemize}
+After each convolution operation, a CNN applies a Rectified Linear Unit (ReLU) transformation to the feature map, introducing nonlinearity to the model.
+
+
+
+
+
+
+
+@book{Rosenblatt,
+        author = {Rosenblatt, F.},
+        title = {The perceptron: A probabilistic model for information storage and organization in the brain. Psychological Review, 65(6), 386–408},
+        year = {1958},
+        DOI = "https://doi.org/10.1037/h0042519"
+}
+@misc{cai2020zeroq,
+        title={ZeroQ: A Novel Zero Shot Quantization Framework}, 
+        author={Yaohui Cai and Zhewei Yao and Zhen Dong and Amir Gholami and Michael W. Mahoney and Kurt Keutzer},
+        year={2020},
+        eprint={2001.00281},
+        archivePrefix={arXiv},
+        primaryClass={cs.CV}
+}
+@book{McCulloch&Pitts,
+        author = {McCulloch, W.S and Pitts, W},
+        title = {A logical calculus of the ideas immanent in nervous activity. Bulletin of Mathematical Biophysics 5, 115–133},
+        year = {1943},
+        DOI = "https://doi.org/10.1007/BF02478259"
+}
+@article{activationfunction,
+        author = {Jing, Yang and Guanci, Yang},
+        year = {2018},
+        month = {03},
+        pages = {28},
+        title = {Modified Convolutional Neural Network Based on Dropout and the Stochastic Gradient Descent Optimizer},
+        volume = {11},
+        journal = {Algorithms},
+        doi = {10.3390/a11030028}
+}
+@misc{xu2016revise,
+        title={Revise Saturated Activation Functions}, 
+        author={Bing Xu and Ruitong Huang and Mu Li},
+        year={2016},
+        eprint={1602.05980},
+        archivePrefix={arXiv},
+        primaryClass={cs.LG}
+}
+@book{Goodfellow-et-al-2016,
+        title={Deep Learning},
+        author={Ian Goodfellow and Yoshua Bengio and Aaron Courville},
+        publisher={MIT Press},
+        note={\url{http://www.deeplearningbook.org}},
+        year={2016}
+}
+@inproceedings{Maas2013RectifierNI,
+        title={Rectifier Nonlinearities Improve Neural Network Acoustic Models},
+        author={Andrew L. Maas},
+        year={2013}
+}
+@article{deeplearningnature,
+        author = {LeCun, Y. and Bengio, Y. and Hinton, G.},
+        year = {2015},
+        title = {Deep learning. Nature 521, 436–444},
+        volume = {11},
+        journal = {Algorithms},
+        doi = {https://doi.org/10.1038/nature14539}
+}
+@misc{krishnamoorthi2018quantizing,
+        title={Quantizing deep convolutional networks for efficient inference: A whitepaper}, 
+        author={Raghuraman Krishnamoorthi},
+        year={2018},
+        eprint={1806.08342},
+        archivePrefix={arXiv},
+        primaryClass={cs.LG}
+}
+@misc{jain2020trained,
+        title={Trained Quantization Thresholds for Accurate and Efficient Fixed-Point Inference of Deep Neural Networks}, 
+        author={Sambhav R. Jain and Albert Gural and Michael Wu and Chris H. Dick},
+        year={2020},
+        eprint={1903.08066},
+        archivePrefix={arXiv},
+        primaryClass={cs.CV}
+}
+@misc{Migacz,
+        title={8-bit inference with tensorrt. In: Proceedings of Conference on GPU Technology.}, 
+        author={Migacz, S.},
+        year={2017},
+}
+@misc{han2016deep,
+        title={Deep Compression: Compressing Deep Neural Networks with Pruning, Trained Quantization and Huffman Coding}, 
+        author={Song Han and Huizi Mao and William J. Dally},
+        year={2016},
+        eprint={1510.00149},
+        archivePrefix={arXiv},
+        primaryClass={cs.CV}
+}
+@misc{rastegari2016xnornet,
+        title={XNOR-Net: ImageNet Classification Using Binary Convolutional Neural Networks}, 
+        author={Mohammad Rastegari and Vicente Ordonez and Joseph Redmon and Ali Farhadi},
+        year={2016},
+        eprint={1603.05279},
+        archivePrefix={arXiv},
+        primaryClass={cs.CV}
+}
+@ARTICLE{survey2017,  
+        author={V. {Sze} and Y. {Chen} and T. {Yang} and J. S. {Emer}},  journal={Proceedings of the IEEE},   
+        title={Efficient Processing of Deep Neural Networks: A Tutorial and Survey},   
+        year={2017},  
+        volume={105},  number={12},  pages={2295-2329},  
+        doi={10.1109/JPROC.2017.2761740}
+}
+@misc{gholami2018squeezenext,
+      title={SqueezeNext: Hardware-Aware Neural Network Design}, 
+      author={Amir Gholami and Kiseok Kwon and Bichen Wu and Zizheng Tai and Xiangyu Yue and Peter Jin and Sicheng Zhao and Kurt Keutzer},
+      year={2018},
+      eprint={1803.10615},
+      archivePrefix={arXiv},
+      primaryClass={cs.NE}
+}
+@misc{howard2017mobilenets,
+      title={MobileNets: Efficient Convolutional Neural Networks for Mobile Vision Applications}, 
+      author={Andrew G. Howard and Menglong Zhu and Bo Chen and Dmitry Kalenichenko and Weijun Wang and Tobias Weyand and Marco Andreetto and Hartwig Adam},
+      year={2017},
+      eprint={1704.04861},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{hinton2015distilling,
+      title={Distilling the Knowledge in a Neural Network}, 
+      author={Geoffrey Hinton and Oriol Vinyals and Jeff Dean},
+      year={2015},
+      eprint={1503.02531},
+      archivePrefix={arXiv},
+      primaryClass={stat.ML}
+}
+@misc{romero2015fitnets,
+      title={FitNets: Hints for Thin Deep Nets}, 
+      author={Adriana Romero and Nicolas Ballas and Samira Ebrahimi Kahou and Antoine Chassang and Carlo Gatta and Yoshua Bengio},
+      year={2015},
+      eprint={1412.6550},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}
+@misc{han2015learning,
+      title={Learning both Weights and Connections for Efficient Neural Networks}, 
+      author={Song Han and Jeff Pool and John Tran and William J. Dally},
+      year={2015},
+      eprint={1506.02626},
+      archivePrefix={arXiv},
+      primaryClass={cs.NE}
+}
+@misc{li2017pruning,
+      title={Pruning Filters for Efficient ConvNets}, 
+      author={Hao Li and Asim Kadav and Igor Durdanovic and Hanan Samet and Hans Peter Graf},
+      year={2017},
+      eprint={1608.08710},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@ARTICLE{sparseyolo,  author={Wang, Zixiao and Xu, Ke and Wu, Shuaixiao and Liu, Li and Liu, Lingzhi and Wang, Dong},  journal={IEEE Access},   title={Sparse-YOLO: Hardware/Software Co-Design of an FPGA Accelerator for YOLOv2},   year={2020},  volume={8},  number={},  pages={116569-116585},  doi={10.1109/ACCESS.2020.3004198}
+}
+@misc{ding2019reqyolo,
+      title={REQ-YOLO: A Resource-Aware, Efficient Quantization Framework for Object Detection on FPGAs}, 
+      author={Caiwen Ding and Shuo Wang and Ning Liu and Kaidi Xu and Yanzhi Wang and Yun Liang},
+      year={2019},
+      eprint={1909.13396},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{choi2018pact,
+      title={PACT: Parameterized Clipping Activation for Quantized Neural Networks}, 
+      author={Jungwook Choi and Zhuo Wang and Swagath Venkataramani and Pierce I-Jen Chuang and Vijayalakshmi Srinivasan and Kailash Gopalakrishnan},
+      year={2018},
+      eprint={1805.06085},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{courbariaux2016binaryconnect,
+      title={BinaryConnect: Training Deep Neural Networks with binary weights during propagations}, 
+      author={Matthieu Courbariaux and Yoshua Bengio and Jean-Pierre David},
+      year={2016},
+      eprint={1511.00363},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}
+@misc {dong2019hawq,
+      title={HAWQ: Hessian AWare Quantization of Neural Networks with Mixed-Precision}, 
+      author={Zhen Dong and Zhewei Yao and Amir Gholami and Michael Mahoney and Kurt Keutzer},
+      year={2019},
+      eprint={1905.03696},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{dong2019hawqv2,
+      title={HAWQ-V2: Hessian Aware trace-Weighted Quantization of Neural Networks}, 
+      author={Zhen Dong and Zhewei Yao and Yaohui Cai and Daiyaan Arfeen and Amir Gholami and Michael W. Mahoney and Kurt Keutzer},
+      year={2019},
+      eprint={1911.03852},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{wang2019haq,
+      title={HAQ: Hardware-Aware Automated Quantization with Mixed Precision}, 
+      author={Kuan Wang and Zhijian Liu and Yujun Lin and Ji Lin and Song Han},
+      year={2019},
+      eprint={1811.08886},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{zhang2018lqnets,
+      title={LQ-Nets: Learned Quantization for Highly Accurate and Compact Deep Neural Networks}, 
+      author={Dongqing Zhang and Jiaolong Yang and Dongqiangzi Ye and Gang Hua},
+      year={2018},
+      eprint={1807.10029},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{choukroun2019lowbit,
+      title={Low-bit Quantization of Neural Networks for Efficient Inference}, 
+      author={Yoni Choukroun and Eli Kravchik and Fan Yang and Pavel Kisilev},
+      year={2019},
+      eprint={1902.06822},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}
+@misc{baskin2019cat,
+      title={CAT: Compression-Aware Training for bandwidth reduction}, 
+      author={Chaim Baskin and Brian Chmiel and Evgenii Zheltonozhskii and Ron Banner and Alex M. Bronstein and Avi Mendelson},
+      year={2019},
+      eprint={1909.11481},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{jacob2017quantization,
+      title={Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference}, 
+      author={Benoit Jacob and Skirmantas Kligys and Bo Chen and Menglong Zhu and Matthew Tang and Andrew Howard and Hartwig Adam and Dmitry Kalenichenko},
+      year={2017},
+      eprint={1712.05877},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}
+@misc{meller2019same,
+      title={Same, Same But Different - Recovering Neural Network Quantization Error Through Weight Factorization}, 
+      author={Eldad Meller and Alexander Finkelstein and Uri Almog and Mark Grobman},
+      year={2019},
+      eprint={1902.01917},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}
+@misc{courbariaux2015training,
+      title={Training deep neural networks with low precision multiplications}, 
+      author={Matthieu Courbariaux and Yoshua Bengio and Jean-Pierre David},
+      year={2015},
+      eprint={1412.7024},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}
+@article{Russakovsky2015ImageNetLS,
+  title={ImageNet Large Scale Visual Recognition Challenge},
+  author={Olga Russakovsky and J. Deng and H. Su and J. Krause and S. Satheesh and S. Ma and Zhiheng Huang and A. Karpathy and A. Khosla and Michael S. Bernstein and A. Berg and Li Fei-Fei},
+  journal={International Journal of Computer Vision},
+  year={2015},
+  volume={115},
+  pages={211-252}
+}
+@inproceedings{Courbariaux2015,
+author = {Courbariaux, Matthieu and Bengio, Yoshua and David, Jean-Pierre},
+title = {BinaryConnect: Training Deep Neural Networks with Binary Weights during Propagations},
+year = {2015},
+publisher = {MIT Press},
+address = {Cambridge, MA, USA},
+booktitle = {Proceedings of the 28th International Conference on Neural Information Processing Systems - Volume 2},
+pages = {3123–3131},
+numpages = {9},
+location = {Montreal, Canada},
+series = {NIPS'15}
+}
+@misc{hubara2016quantized,
+      title={Quantized Neural Networks: Training Neural Networks with Low Precision Weights and Activations}, 
+      author={Itay Hubara and Matthieu Courbariaux and Daniel Soudry and Ran El-Yaniv and Yoshua Bengio},
+      year={2016},
+      eprint={1609.07061},
+      archivePrefix={arXiv},
+      primaryClass={cs.NE}
+}
+@misc{li2016ternary,
+      title={Ternary Weight Networks}, 
+      author={Fengfu Li and Bo Zhang and Bin Liu},
+      year={2016},
+      eprint={1605.04711},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}
+@misc{zhao2019improving,
+      title={Improving Neural Network Quantization without Retraining using Outlier Channel Splitting}, 
+      author={Ritchie Zhao and Yuwei Hu and Jordan Dotzel and Christopher De Sa and Zhiru Zhang},
+      year={2019},
+      eprint={1901.09504},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}
+@misc{nagel2019datafree,
+      title={Data-Free Quantization Through Weight Equalization and Bias Correction}, 
+      author={Markus Nagel and Mart van Baalen and Tijmen Blankevoort and Max Welling},
+      year={2019},
+      eprint={1906.04721},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG}
+}

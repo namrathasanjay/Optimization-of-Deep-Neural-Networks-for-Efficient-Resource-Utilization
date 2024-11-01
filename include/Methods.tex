@@ -1,0 +1,81 @@
+% CREATED BY DAVID FRISK, 2016
+\chapter{Methods}
+This chapter describes the approach used to solve the underlying problem of the thesis as described in the objective section. It also provides details of gradient based sensitivity analysis and channel pruning compression technique, that is employed using pytorch-quantization toolkit by TensorRT.
+
+\subsection{Setup}
+The expirementation was carried out an a jupyter notebook server, with a PyTorch-image in a kubernete pod which is hosted on AWS EC2's instance has backend Nvidia Tesla T4 GPU. To exploit the parallelism of the GPU, CUDA a parallel computing platform and programming model that focuses on general computing on GPUs was employed. PyTorch, is a Python open-source deep learning framework that has two key features. Firstly, it is really good at tensor computation that can be accelerated using GPUs. Secondly, PyTorch allows to build deep neural networks on a tape-based autograd system and has a dynamic computation graph. The framework natively supports CUDA which can be accessed in the \textit{torch.cuda} library. 
+
+\subsection{Dataset}
+Two datasets were used that are widely used by researchers in the deep learning domain for image classification, i.e CIFAR10 and Imagenet. 
+\begin{itemize}
+    \item \textbf{CIFAR10} : is an established computer-vision dataset used for object recognition. It is a subset of the 80 million tiny images dataset and consists of 60,000 32x32 color images containing one of 10 object classes, with 6000 images per class.\\
+    \item \textbf{ImageNet}: is a large visual database designed for use in visual object recognition software research. the ImageNet project runs an annual software contest, the ImageNet Large Scale Visual Recognition Challenge (ILSVRC), where software programs compete to correctly classify and detect objects and scenes. ImageNet Large Scale Visual Recognition Challenge 2012 (ILSVRC2012) mini dataset available on \href{https://www.kaggle.com/whitemoon/miniimagenet}{Kaggle}. The dataset is a subset of the ImageNet 10 million images, it consists of 1000 object classes with 30-50, 224x224 color images per class. 
+\end{itemize}
+
+\subsection{Profiling}
+PyTorch includes a simple \textit{profiler} API, this was used to measure the inference time and memory consumption of model's operators. The performance metrics used to evaluate the model on 3 different optimization algorithms intended to effectively utilize the hardware resource are as follows:\\
+\begin{itemize}
+    \item \textbf{Accuracy}: it is defined as the percentage of correct predictions for the test data. It can be calculated easily by dividing the number of correct predictions by the number of total predictions.
+    \begin{equation*}
+     \textit{Accuracy} = \frac{\text {Number of correct predictions}}{\text{Total number of predictions}}
+    \end{equation*}
+    \item \textbf{Latency}: the network latency is one of the most crucial aspects of deploying a deep network into a production environment. Most real-world applications require fast inference time or latency, varying anywhere from a few milliseconds to one second. Latency can be termed as the time it takes to propagate a single image through the target network, measured in milliseconds (ms). \\
+    \item \textbf{Model size}: how much memory do we need to store/transmit the model for prediction, measured in megabytes (MB). \\
+    \item \textbf{Throughput}: how many inferences can be delivered given the size of the deep learning network created or deployed, measured in frames per second (FPS). To measure throughput we perform the following two steps:
+    \begin{itemize}
+     \item we estimate the optimal batch size that allows for maximum parallelism
+     \item given this optimal batch size, we measure the number of instances the network can process in one second.
+    \end{itemize}
+   Determine the optimal batch size by reaching the memory limit of our GPU for the given data type, i.e  increasing the batch size until Run Time error is achieved. This identifies the largest batch size the GPU can process, for our neural network model and the input data it processes. Upon finding the optimal batch size, calculate the actual throughput. To this end, 100 batches are processed and then use the following formula:
+       \begin{equation*}
+     \textit{Throughput} = \frac{\text {Number of batches X Batch size}}{\text{Total time in seconds}}
+    \end{equation*}
+\end{itemize}
+
+
+
+\newpage\section{Optimization}
+The methods used in this thesis to optimize the covolutional neural network models are as follows. The first method is the post training quantization that is constructed using the above mentioned quantization scheme. 
+
+
+
+
+\begin{algorithm}
+\caption{Another algorithm with caption}\label{alg:three}
+\KwData{Write here the required data}
+\KwResult{Write here the expected result}
+ initialization\;
+ \While{While condition}{
+  instructions\;
+  \eIf{condition}{
+   instructions1\;
+   instructions2\;
+   }{
+   instructions3\;
+  }
+ }
+\end{algorithm}
+
+
+\if
+Deep learning deployment on the edge for real-time inference is key to many application areas. It significantly reduces the cost of communicating with the cloud in terms of network bandwidth, network latency, and power consumption. However, edge devices have limited memory, computing resources, and power. This means that a deep learning network must be optimized for embedded deployment. INT8 quantization has become a popular approach for such optimizations not only for machine learning frameworks like TensorFlow and PyTorch for training the neural networks, but also for inference at the hardware toolchains like NVIDIA TensorRT and Xilinx DNNDK—mainly because INT8 uses 8-bit integers instead of floating-point numbers and integer math instead of floating-point math, reducing both memory and computing requirements.
+For this thesis work, machine learning framework PyTorch is utilized for performing quantization and the targetted device being GPU, to test the performance of model upon quantization, CUDA is used, where the model is evaluated for inference on Nvidia Tesla series GPU on AWS cloud platform. \newline
+
+We can divide the optimization of neural networks for efficient inference into two parts that is a default quantization or a fixed-point quantization that converts floating point operations to integer 8 following a basic pipeline for quantization. The second part is for improving accuracy upon quantization. Some papers suggest the accuracy can be improved by identifying the loss of information upon quantization, by measuring using a  Kullback-Leibler divergence \cite{Migacz} (also known as relative entropy or information divergence). KL divergence measures the amount of information lost when approximating a given encoding. Another approach is to analyze the noise introduced by quantization of weights and activations in terms of signal-to-quantization noise ratio (SQNR) \cite{meller2019same}. By inspecting the effect of channel-scaling on SQNR and introduces an equalization procedure which, under some constraints, tries to scale each output channel such that its range matches that of the dominant channel. Equalization reduces the layer SQNR and then apply equalization iteratively layer-by-layer and empirically overall post-quantization degradation of the network is decreased.
+
+
+\subsection{Default quantization}
+Default Quantization scheme is designed to do a fast, accurate 8-bit quantization of neural networks with uniform precision. We perform a uniform asymmetric quantization scheme to convert floating point operations to fixed point Int8 operations. As explained in section \ref{uniform} Our quantization scheme (mapping between real \& quantized numbers) requires the following:
+\begin{itemize}
+    \item It should be linear (or affine). If it isn’t, then the result of fixed-point calculations won’t directly map back to real numbers.
+    \item It allows us to always represent 0.f accurately. If we quantize and dequantize any real value, only 256 (or generally, $2^B$) of them will return the exact the same number, while all others will suffer some precision loss. If we ensure that 0.f is one of these 256 values , it turns out that DNNs can be quantized more accurately. Besides, having 0 map to another value that’s higher/lower than zero will introduce a bias in the quantization scheme \ref{uniformaffine}.
+\end{itemize}
+So our quantization scheme will simply be a shifting and scaling of the real number to a quantized number. For a given set of real values, we want the minimum/maximum real values in this range [rmin, rmax] to map to the minimum/maximum integer values [0, $2^B$-1] respectively, with everything in between linearly distributed. We introduce fake quantization while performing quant-dequant on the consecutive neural network layers. Which means 32 bits floating points with quant-dequant operation to simulate 8 bit integer. Where each tensor will have data type (dtype) 'float32', but there would be at most 256 (2$^8$) unique values in it. We use this fake quantization method to simulate INT8 because Pytorch doesn't support 'torch.quint8' quantized data type conversion for target hardware GPU inference, it only supports for CPU inference. 
+In our algorithm we import the pre-trained model from torch vision trained on imagenet dataset. Because the weights of a pre-trained network are constant, we can convert and store them in quantized form beforehand, with their exact ranges known to us. The input to a layer, and equivalently the output of a preceding layer, are also quantized with their own separate parameters. In order to quantize a set of numbers we need to first find their ranges for calibration. Calibration means passing data samples to the quantizer and deciding the best rmax for activations. For this we use validation set of CIFAR10 and Imagenet-mini datasets to select random samples of data. Additionally we also change the logic of the layers Conv2D and ReLU, to take inputs of quantized tensors while evaluating the model inplace of full-precision weights and activations. 
+
+\subsection{Accurace-aware quantization}
+Once we are done with quantization scheme as mentioned above, based on the performance we can improve the accuracy of the model by implementing a mixed precision quantization. The key idea behind mixed-precision quantization is that not all layers of a convolutional network are equally “sensitive” to quantization. A naıve mixed-precision quantization method can be computationally expensive, as the search space for determining the precision of each layer is exponential in the number of layers. To address this, \cite{wang2019haq} uses NAS/RL based search algorithm to explore the configuration space. However, these searching methods can be expensive and are often sensitive to the hyper-parameters and the initialization of the RL based algorithm. Alternatively, the recent work of\cite{wang2019haq, dong2019hawq, dong2019hawqv2} introduces a Hessian based method, where the bit precision setting is based on the second-order sensitivity of each layer. However, this approach is implemented using quantization aware training where the quantized model was further fine-tuned and retrained. The state-of-art for mixed precision quantization in post quantization approach is the works of\cite{cai2020zeroq} wherea good sensitivity metric is to use Kullback-Leibler (KL) divergence between
+the original model and the quantized model. Our implementation is inspired by this approach. 
+\colorbox{blue}{explain algorithm and implementation}
+
+\fi

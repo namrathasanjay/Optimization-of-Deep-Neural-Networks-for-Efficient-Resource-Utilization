@@ -1,0 +1,23 @@
+% CREATED BY DAVID FRISK, 2016
+\oneLineTitle\\
+%\oneLineSubtitle\\
+Namratha Sanjay\\
+Department of Computer Science and Engineering\\
+Chalmers University of Technology and University of Gothenburg\setlength{\parskip}{0.5cm}
+
+\thispagestyle{plain}			% Supress header 
+\setlength{\parskip}{0pt plus 1.0pt}
+\section*{Abstract}
+Deep Neural Networks are primarily used to achieve state of the art results in computer vision tasks like image classification and object detection. The performance improvements come at the cost of a substantial increase in computation and storage requirements. Thus deployment and inferencing of such models is complicated on limited resource hardware, especially when there are constraints like inference latency, memory storage and power consumption. This thesis investigates an optimization method \textit{quantization}, and it's impact on model size, accuracy and inference latency speed up. \\
+\\For a better generalization of the proposed quantization methods five baseline CNN models ranging from light to dense models were considered. These models are pre-trained on popular dataset like CIFAR10 and Imagenet. These networks were then quantized for various optimization parameters. All models can be successfully quantized to both 8-bit weights and activations substantial effect on accuracy. The larger baseline models are generally more robust and can be quantized more aggressively, however they are also more sensitive to low-bit activations. This thesis limits the deployment on GPU hardware, however the inference latency and memory consumption of these models was studied on a Nvidia's Tesla T4 GPU for 8-bit integer quantization. These
+fixed-point models achieves up to 5.5x inference speedup, compared to the 32-bit floating-point baselines. The larger models gain more speedup from quantization than the smaller ones. As the models weren't implemented on actual GPU hardware, the valuable insights obtained in this thesis can be used as starting points for further investigations in model optimization and possible effects on accuracy and inference latency.
+
+
+% KEYWORDS (MAXIMUM 10 WORDS)
+\vfill
+Keywords: neural networks, deep learning, network compression, quantization, post-training quantization, quantization aware-training ,network acceleration, resource-constrained. 
+
+
+\newpage				% Create empty back of side
+\thispagestyle{empty}
+\mbox{}
