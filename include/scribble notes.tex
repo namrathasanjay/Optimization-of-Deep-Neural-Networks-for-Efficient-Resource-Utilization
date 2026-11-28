@@ -70,14 +70,7 @@ After each convolution operation, a CNN applies a Rectified Linear Unit (ReLU) t
         journal = {Algorithms},
         doi = {https://doi.org/10.1038/nature14539}
 }
-@misc{krishnamoorthi2018quantizing,
-        title={Quantizing deep convolutional networks for efficient inference: A whitepaper}, 
-        author={Raghuraman Krishnamoorthi},
-        year={2018},
-        eprint={1806.08342},
-        archivePrefix={arXiv},
-        primaryClass={cs.LG}
-}
+
 @misc{jain2020trained,
         title={Trained Quantization Thresholds for Accurate and Efficient Fixed-Point Inference of Deep Neural Networks}, 
         author={Sambhav R. Jain and Albert Gural and Michael Wu and Chris H. Dick},
@@ -236,14 +229,7 @@ After each convolution operation, a CNN applies a Rectified Linear Unit (ReLU) t
       archivePrefix={arXiv},
       primaryClass={cs.CV}
 }
-@misc{jacob2017quantization,
-      title={Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference}, 
-      author={Benoit Jacob and Skirmantas Kligys and Bo Chen and Menglong Zhu and Matthew Tang and Andrew Howard and Hartwig Adam and Dmitry Kalenichenko},
-      year={2017},
-      eprint={1712.05877},
-      archivePrefix={arXiv},
-      primaryClass={cs.LG}
-}
+
 @misc{meller2019same,
       title={Same, Same But Different - Recovering Neural Network Quantization Error Through Weight Factorization}, 
       author={Eldad Meller and Alexander Finkelstein and Uri Almog and Mark Grobman},
@@ -312,3 +298,49 @@ series = {NIPS'15}
       archivePrefix={arXiv},
       primaryClass={cs.LG}
 }
+
+@misc{DRNs-2020,
+author = {Villena Martinez, Víctor and Oprea, Sergiu and Saval-Calvo, Marcelo and Azorin-Lopez, Jorge and Guilló, Andrés and Fisher, Robert},
+year = {2020},
+month = {03},
+pages = {},
+title = {When Deep Learning Meets Data Alignment: A Review on Deep Registration Networks (DRNs)},
+doi = {10.48550/arXiv.2003.03167}
+}
+
+
+\section{Image Classification}
+Image classification is where a computer can analyse an image and identify the \textit{class} the image falls under(Or a probability of the image being part of a \textit{class}). A class is essentially a label, for instance, \textit{car}, \textit{animal}, \textit{building} and so on. 
+For example, you input an image of a sheep. Image classification is the process of the computer analysing the image and telling you it’s a sheep(Or the probability that it’s a sheep). Early image classification relied on raw pixel data. This meant that computers would break down images into individual pixels. The problem with this technique is that two pictures of the same thing can look very different. They can have different backgrounds, angles, poses, etc. This made it quite the challenge for computers to correctly ‘see’ and categorise images. However, the use of deep learning in image classification, most often involves convolutional neural networks. Deep learning allows machines to identify and extract features from images. This means they can learn the features to look for in images by analysing lots of pictures. So, programmers don’t need to enter these filters by hand. Image classification has a few uses — and vast potential as it grows in reliability. An example of what makes it useful is in self-driving cars, which use image classification to identify what’s around them. i.e. trees, people, traffic lights and so on. 
+
+
+represents the number of color channels (e.g. three for red, green and blue). Once such a mapping has been found, it can be used to infer the classes of new images. One famous image classification task is the annually recurring ImageNet large scale visual recognition challenge (ILSVRC)\cite{Russakovsky2015ImageNetLS}. The ImageNet dataset consists of around 1.3 million images evenly distributed across 1,000 classes which describe the content of the images. While the ImageNet dataset was primarily compiled for ILSVRC, it is often used to benchmark novel image classification methods proposed by public research. For this thesis work we use one of the most popular dataset CIFAR10, which has 10 classes and ILSVRC 2012 imagenet-mini with 1000 classes and 3-5 images in each class is used.
+
+\newpage
+
+
+ Quantization can be combined with other optimization techniques like neural architecture search, compression, and pruning, making it a critical step in improving model efficiency for practical applications. However, quantization introduces noise that may impact accuracy, requiring additional effort for some networks to fully leverage its benefits.
+Quantization is often combined with other optimization methods, such as neural architecture search, compression, and pruning, making it essential for efficient deep learning applications. 
+
+
+semantic segmentation - Fully Convolutional Networks for Semantic Segmentation, Fast-SCNN: Fast Semantic Segmentation Network
+
+@misc{deepCNN-2018,
+      title={Quantizing deep convolutional networks for efficient inference: A whitepaper}, 
+      author={Raghuraman Krishnamoorthi},
+      year={2018},
+      eprint={1806.08342},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG},
+      url={https://arxiv.org/abs/1806.08342}, 
+}
+
+. BN folding (Appendix C) is a common technique to speed up inference as it completely eliminates
+this memory-limited operation without changing the underlying mathematics. However, as BN parameters are learned
+per channel, their folding can result in significantly different weight value distributions across channels. Fortunately,
+as Table 3 shows, per-channel quantization granularity maintains model accuracy even with BN folding. Table 4
+reports per-channel (per-column for linear layers) granularity and indicates that max calibration is sufficient to maintain
+accuracy when quantizing weights to int8. The rest of the experiments in this paper use per-channel max calibration for
+weights.
+
+Additionally, networks with more parameters, such as ResNets and Inception-v3, are generally more robust to quantization compared to lightweight architectures like MobileNets, which have fewer parameters. This is because larger models have higher redundancy in their feature representations, allowing them to tolerate quantization-induced errors more effectively. In contrast, MobileNets rely heavily on depthwise separable convolutions, which have fewer parameters and less redundancy, making them more sensitive to precision loss. As a result, aggressive quantization in MobileNets can lead to significant accuracy degradation, whereas larger models can better absorb the effects of reduced precision.

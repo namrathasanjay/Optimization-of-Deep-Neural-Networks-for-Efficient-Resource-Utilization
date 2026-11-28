@@ -7,8 +7,10 @@
 \documentclass[12pt,a4paper,twoside,openright]{report}
 \input{include/settings/Settings}
 \usepackage{natbib}
+\usepackage{listings}
 \setcitestyle{square}
-\usepackage[justification=centering]{caption}
+
+
 \newcommand{\oneLineTitle}{Optimization of Deep Neural Networks for Efficient Resource Utilization}
 \newcommand{\multiLineTitle}[1]{Optimization of Deep Neural Networks for Efficient Resource Utilization}
 % The term [#1] indicates that there will be 1 row break to split the title into two pieces, first part before \\[#1] and second part after. If you have a very long title and need to split it up into 3 rows, just use \\[#1] multiple times.
@@ -41,11 +43,61 @@
 \addcontentsline{toc}{chapter}{\listfigurename} 
 \listoffigures
 % List of tables (add to table of contents)
-\cleardoublepage
-\addcontentsline{toc}{chapter}{\listtablename}  
+\newpage
+\let\cleardoublepage\relax
+% \cleardoublepage
+\addcontentsline{toc}{chapter}{\listtablename}
 \listoftables
 
 
+% List of listings (optional)
+\newpage
+\let\cleardoublepage\relax
+% \cleardoublepage
+\addcontentsline{toc}{chapter}{List of Listings}
+\lstlistoflistings
+
+% List of Abbreviations (add to table of contents, no blank page)
+\newpage
+\begingroup
+\let\cleardoublepage\relax
+\chapter*{Abbreviations}
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+
+\begin{tabular}{ll}
+\textbf{Abbreviation} & \textbf{Full Form} \\
+\hline
+DNN   & Deep Neural Network \\
+CNN   & Convolutional Neural Network \\
+NN    & Neural Network \\
+ANN   & Artificial Neural Network \\
+GPU   & Graphics Processing Unit \\
+ReLU  & Rectified Linear Unit \\
+SiLU  & Sigmoid Linear Unit (also known as Swish) \\
+AI    & Artificial Intelligence \\
+API   & Application Programming Interface \\
+FFNN  & Feedforward Neural Network \\
+LCNs  & Locally Connected Networks \\
+FCN   & Fully Convolutional Network \\
+SGD   & Stochastic Gradient Descent \\
+PTQ   & Post-Training Quantization \\
+QAT   & Quantization-Aware Training \\
+DS    & Downsampling \\
+STE   & Straight-Through Estimator \\
+SDK   & Software Development Kit \\
+QDQ   & Quantize-Dequantize Node \\
+ONNX  & Open Neural Network Exchange \\
+CLI   & Command-Line Interface \\
+MP    & Mixed Precision \\
+ISLVRC& ImageNet Large Scale Visual Recognition Challenge \\
+DLA   & Deep Learning Accelerator \\
+mIoU  & Mean Intersection over Union \\
+\end{tabular}
+\endgroup
+
+
+
+\newpage
 % START OF MAIN DOCUMENT
 \cleardoublepage
 \setcounter{page}{1}
@@ -55,20 +107,24 @@
 % INTRODUCTION
 \input{include/Introduction}
 
-
+\newpage
 % THEORY
 \input{include/Theory}
 
 % METHODS
+\newpage
 \input{include/Methods}
 
 % RESULTS
+\newpage
 \input{include/Results}
 
 % CONCLUSION
+\newpage
 \input{include/Conclusion}
 
 % REFERENCES / BIBLIOGRAPHY
+\newpage
 \cleardoublepage
 \addcontentsline{toc}{chapter}{Bibliography}
 
@@ -76,12 +132,12 @@
 \bibliographystyle{IEEEtran}   % Use the IEEE style (or any other style)
 \bibliography{references.bib}  
 
-
+\newpage
 % APPENDICES
+
 \cleardoublepage
 \appendix
-\setcounter{page}{1}
-\pagenumbering{Roman}			% Capitalized roman numbering starting from I (one)
+
 
 \input{include/backmatter/Appendix_1}
 

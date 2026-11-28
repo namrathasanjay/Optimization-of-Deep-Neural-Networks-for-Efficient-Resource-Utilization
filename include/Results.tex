@@ -1,3 +1,521 @@
 % CREATED BY DAVID FRISK, 2016
-\chapter{Results}
-Describe you results. Use tables, diagrams etc. for illustration.
+\chapter{Results}\label{results}
+This chapter presents the experimental evaluation of quantized models for image classification and semantic segmentation. We compare FP32 baseline models with PTQ, QAT and mixed precision quantization to assess their impact on performance. The following subsections describe the experimental setup, results for image classification, and semantic segmentation, followed by a discussion of key findings.
+
+\section{Experimental Setup}
+\subsection{Platform}
+The experimentation and inference were conducted on Volvo Cars’ Data Science Platform, which provides a Jupyter Notebook server running a PyTorch-based Kubernetes pod hosted on an AWS EC2 instance with an NVIDIA Tesla T4 GPU. To leverage GPU parallelism, CUDA, a parallel computing platform designed for general-purpose GPU computing, was utilized. As discussed in Section \ref{AIframework}, PyTorch was used for baseline model training, while NVIDIA’s PyTorch-Quantization toolkit \cite{nvidia_pytorch_quantization} enabled quantization-aware training. Furthermore, TensorRT8.4 was employed as the model inference engine. 
+
+\subsection{Dataset}
+The ImageNet-1K dataset \cite{Imagenet} is widely used for training deep learning models, particularly for \textbf{Image Classification} tasks. It contains 1,000 classes with 1.3 million images, making it a large-scale dataset. Due to its large size, a smaller subset was selected by choosing 100 classes from the original dataset, resulting in 50,000 training images and 10,000 validation images. This subset, known as Mini-ImageNet, is commonly used in few-shot learning and experiments requiring faster training.\\ \\
+The Cityscapes dataset \cite{cityscapes-2016}, specifically developed for \textbf{Semantic Segmentation} tasks in urban environments, is selected for this study. It comprises 5,000 finely annotated and 20,000 coarsely annotated images collected from 50 cities. The dataset defines 19 evaluation classes, including roads, vehicles, pedestrians, and buildings. A standard subset consisting of 2,975 training images and 500 validation images is used to facilitate efficient model training and evaluation.
+
+
+\subsection{Experimental Models}
+The models used in image classification are ResNet50 \cite{Resnet50-2015} and MobileNetV2 \cite{Mobilenetv2-2019}. ResNet50 is a deep convolutional neural network with a large number of parameters and layers, making it suitable for analyzing the behavior of quantization-aware training and mixed precision on high-capacity models. This model also includes residual skip connections, which aid in training deeper architectures.
+
+In contrast, MobileNetV2 is a lightweight model optimized for efficiency and mobile deployment. These two models were selected to provide a comparative study on how quantization impacts both heavy and lightweight architectures. A summary of model characteristics such as number of convolutional layers, fully connected layers, total parameters, and FLOPs is presented in Table~\ref{tab:model_info}, further highlighting their structural differences.
+
+\begin{table}[htbp] 
+    \centering 
+    \caption{Model information of MobileNetV2 and ResNet50, including convolutional and fully connected layers} 
+    \label{tab:model_info}
+    \begin{tabular}{|l|c|c|} 
+    \hline 
+    \textbf{Model} & \textbf{MobileNetV2} & \textbf{ResNet50} \\
+    \hline 
+    Conv Layers & 53 & 53 \\
+    FC Layers & 1 & 1 \\
+    Total Parameters & 3.4M & 25.6M \\
+    FLOPs & 0.3 GFLOPs & 4.1 GFLOPs \\
+    \hline 
+    \end{tabular} 
+\end{table}
+
+
+For the semantic segmentation task, an FCN-ResNet18 model was implemented. While TensorRT's quickstart resources provide FCN-ResNet101 for segmentation, this model is computationally expensive and not well-suited for quantization-aware training under resource constraints. To address this, FCN-ResNet18 was constructed using a lightweight ResNet18 backbone, combined with the segmentation head architecture from FCN-ResNet101. This setup allowed for efficient experimentation while maintaining a fair approximation of the original segmentation pipeline.
+
+
+\subsection{Evaluation Metrics}
+To evaluate model performance and efficiency, particularly in the context of quantization, the following key metrics were used:
+
+\begin{itemize}
+    \item \textbf{Top-1 Acc}: On the Mini-ImageNet dataset with 100 classes, Top-1 Accuracy measures the proportion of samples where the predicted class with the highest probability matches the ground truth label. It is defined as:
+
+    \begin{equation*} \textit{Top-1 Acc(\%)} = \frac{\text{Number of correct predictions}}{\text{Total number of predictions}} \end{equation*}
+
+   \item \textbf{mIoU}:  Measures the average overlap between predicted and ground truth masks across all valid classes. It is calculated as:
+    \begin{equation*} \textit{mIoU(\%)} = \frac{1}{C} \sum_{i=1}^{C} \frac{TP_i}{TP_i + FP_i + FN_i} \end{equation*}
+    
+    where C is the number of valid classes, and $TP_i$, $FP_i$, and $FN_i$ are the true positives, false positives, and false negatives for class i. In Cityscapes dataset, C=19 and pixels labeled 255 (void) are ignored during training and evaluation.\\
+
+   \item \textbf{Latency}: The time taken to process a single input, measured from the start to the end of inference. The average latency over N runs is: \begin{equation*} \text{Latency (ms)} = \frac{1}{N} \sum_{i=1}^{N} (t_{\text{end},i} - t_{\text{start},i}) \times 1000 \end{equation*} where $t_{start,i}$and $t_{end,i}$ are the start and end times of run i.\\
+
+   \item \textbf{Throughput}: The number of input images processed per second, calculated as: \begin{equation*} \text{Throughput (img/s)} = \frac{\text{Total images}}{\text{Total inference time (s)}} \end{equation*} \\ When batch size = 1 and N=1, throughput is approximated as: \begin{equation*} \text{Throughput (img/s)} \approx \frac{1000}{\text{Latency (ms)}} \end{equation*}
+
+    \item \textbf{Size (MB)}: Represents the storage size of the trained model in a disk.\\
+    
+    \item \textbf{Acc drop}:  Quantization can reduce model accuracy. The drop in Top-1 Acc (classification) or mIoU (segmentation) is computed as the difference between the original model and quantized model accuracies
+
+    \item \textbf{Compression Ratio}(CR): Quantifies how much the model has been compressed by comparing the original model size ($S_{\text{original}}$) to the quantized model size ($S_{\text{quant}}$):
+    \begin{equation*}
+        \textit{Compression Ratio} = \frac{S_{\text{original}}}{S_{\text{quant}}}
+    \end{equation*}
+
+    \item \textbf{Speed-Up}: Measures the improvement in inference speed due to quantization, defined as the ratio of latency of the original model to that of the quantized model:
+    \begin{equation*}
+        \textit{Speed-Up Factor} = \frac{\text{Latency}_{\text{original}}}{\text{Latency}_{\text{quant}}}
+    \end{equation*}
+\end{itemize}
+
+\section{Quantization Results for Image Classification}
+\subsection{Base Model Result}
+ResNet50 and MobileNetV2 were evaluated in full-precision on the Mini-ImageNet dataset using pretrained torchvision models adapted through transfer learning. The classification heads were modified to output 100 classes, and both models were fine-tuned for 15 epochs with cross-entropy loss function, SGD with learning rate 0.01, a cosine annealing scheduler. All experiments were conducted with a batch size of 1 to reflect real-time inference conditions, where inputs are processed individually rather than in batches. This setting allows for a fair comparison of model latency and throughput in scenarios where low-latency responses are critical. Baseline inference metrics in table~\ref{table:1} shows that although ResNet50 attained higher accuracy, MobileNetV2 provided substantially lower latency and higher throughput, establishing efficient baselines for subsequent quantization experiments. 
+
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/resnet50_accuracy.png}
+        \caption{Resnet50 accuracy}
+        \label{fig:resnet50_acc}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/resnet50_loss.png}
+        \caption{Resnet50 loss}
+        \label{fig:resnet50_loss}
+    \end{subfigure}
+    \caption{Training and validation accuracy and loss for ResNet50 over 15 epochs.}
+    \label{fig:resnet50_base}
+\end{figure}
+% \vspace{-1.90em} % <-- reduce vertical space between the two figures
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/mobilenetv2_accuracy.png}
+        \caption{MobilenetV2 accuracy}
+        \label{fig:mobilenetv2_acc}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/mobilenetv2_loss.png}
+        \caption{MobilenetV2 loss}
+        \label{fig:mobilenetv2_loss}
+    \end{subfigure}
+    \caption{Training and validation accuracy and loss for MobileNetV2 over 15 epochs.}
+    \label{fig:mobilenetv2_base}
+\end{figure} 
+
+\renewcommand{\arraystretch}{1.2} % Reduce row height (default is 1.5 or 1.2)
+\begin{table}[htbp]
+\centering
+\caption{Baseline performance comparison between ResNet50 and MobileNetV2 (batch size = 1).}
+\label{table:1}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{Top-1 Acc(\%)} & \textbf{Latency(ms)} & \textbf{Throughput(img/s)} & \textbf{Size(MB)} \\
+\midrule
+ResNet50      & 96.10 & 12.57 & 79.57  & 95.19 \\
+MobileNetV2   & 93.50 & 6.21  & 163.48 & 10.17 \\
+\bottomrule
+\end{tabular}
+\end{table} 
+
+
+\subsection{Evaluation of Quantization Methods}
+% \vspace{-2.35em}
+Upon establishing a baseline, experiments were conducted to explore various quantization methods, as shown in Table~\ref{table:2}, involving different precision settings for weights and activations across layers. To facilitate a comparative analysis between uniform-precision and mixed-precision approaches, inference evaluations were performed using two distinct strategies. The first was an implicit quantization strategy, utilizing TensorRT’s standard PTQ and QAT methods, where 8-bit integer precision for weights and activation was uniformly applied across all layers. The second was an explicit quantization strategy that leveraged gradient-based mixed-precision quantization with layer-wise varying precision. Table~\ref{table:1} presents the impact of various quantization methods on ResNet50 and MobileNetV2. Across both models, FP16 maintains high accuracy with minimal degradation and offers moderate compression. PTQ significantly reduces model size but leads to a considerable drop in accuracy, most notably 11.3\% for MobileNetV2. In contrast, QAT substantially recovers the lost accuracy through fine-tuning over 10 epochs. To optimize performance, multiple experiments were conducted to identify the best combination of batch size, optimizer, and learning rate scheduler. A learning rate of 0.01 combined with a reduce-learning-rate-on-plateau scheduler proved effective in mitigating accuracy degradation from quantization.\\ \\
+It is important to note that while convolutional, fully connected layers, and residual connections are quantized, TensorRT improves inference performance by folding batch normalization into the subsequent layer. This fusion not only reduces the number of separate operations performed at runtime, but also minimizes memory bandwidth usage and streamlines computations. Additionally, it combines element-wise additions with weighted layers, ensuring the output precision aligns with the first input’s precision \cite {TensorRT-8.4.3}. \\
+
+\renewcommand{\arraystretch}{1.2} % Reduce row height (default is 1.5 or 1.2)
+\begin{table}[htbp]
+\centering
+\caption{Comparison of implicit quantization methods on ResNet50 and MobileNetV2: accuracy drop and compression ratio relative to full-precision baseline}
+\label{table:2}
+\begin{tabular}{lcccccc}
+% \begin{tabular}{ll@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r}
+\toprule
+\textbf{Model} & \textbf{Method} & \textbf{Top-1 Acc(\%)} & \textbf{Size(MB)} & \textbf{Acc drop(\%)} & \textbf{CR} \\
+\midrule
+\multirow{3}{*}{ResNet50}
+& FP16 & 96.02 & 47.89 & 0.08  & 1.99 \\
+& PTQ  & 87.86 & 25.41 & 8.24  & 3.74  \\
+& QAT  & 95.98 & 24.87 & 0.12  & 3.82  \\
+\midrule
+\multirow{3}{*}{MobileNetV2}
+& FP16 & 93.48 & 5.52  & 0.02  & 1.84  \\
+& PTQ  & 82.23 & 3.48  & 11.27 & 2.92  \\
+& QAT  & 91.41 & 3.19  & 2.09  & 3.18  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To design effective mixed-precision configurations, gradient-based sensitivity analysis was conducted on ResNet50 and MobileNetV2. As shown in Figure~\ref{fig:sensitivity_analysis}, sensitivity scores vary across layers, with high-sensitivity layers requiring higher bit-widths (e.g., 8-bit or 4-bit) to preserve accuracy, while low-sensitivity layers can tolerate more aggressive quantization (e.g., 4-bit or 2-bit). For ResNet50, the initial convolutional layer and the final fully connected layer exhibited high quantization sensitivity, likely due to their critical role in encoding low-level features and producing final class logits, respectively where information loss significantly impacts accuracy. Conversely, many of the intermediate residual blocks, especially those in the middle of the network, demonstrated greater robustness to reduced precision, allowing for compression to lower bit-widths such as 4-bit or 2-bit. In MobileNetV2, the expansion and projection layers located in the early and late stages showed higher sensitivity, which can be attributed to their higher information density and transformation capacity. On the other hand, the depthwise convolution layers in the bottleneck blocks are inherently lightweight and contribute less to representational capacity, making them more amenable to aggressive quantization (2-bit in the 2MP setting). These insights grounded in per-layer sensitivity analysis guided the bit-width allocation strategy in the 4MP and 2MP configurations, as shown in Table~\ref{table:3} and illustrated in Figures~\ref{fig:resnet50 w-bit} and \ref{fig:mobilenetv2 w-bit}.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.9\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/Resnet50-sensitivityscores.PNG}
+        \caption{ResNet50}
+        \label{fig:resnet50_sensitivity}
+    \end{subfigure}
+    \vspace{1em}
+    \begin{subfigure}[t]{0.9\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/mobilenetv2_sensitivity_1.PNG}
+        \caption{MobileNetV2}
+        \label{fig:mobilenetv2_sensitivity}
+    \end{subfigure}
+    \caption{Layer-wise sensitivity analysis for ResNet50 and MobileNetV2, derived from gradient-based metrics. Scores guided bit-width allocation in mixed-precision configurations by identifying which layers could be aggressively quantized and which required preservation.}
+    \label{fig:sensitivity_analysis}
+\end{figure}
+
+Table~\ref{table:3} presents the performance of both models under mixed-precision settings. Two weight configurations were explored—4MP (8- and 4-bit) and 2MP (8-, 4-, and 2-bit)—each paired with activation precisions of 8, 6, or 4 bits. All models were trained for 10 epochs using quantization-aware training, following the same procedure as uniform 8-bit QAT. Experiments with 2-bit activations showed severe degradation and were therefore excluded. Layer-wise bit-widths were allocated using sensitivity scores and model size constraints, as defined in Algorithm~\ref{alg:dp_optimize}. Entropy calibration was initially used to determine quantization scales, but for MobileNetV2, this method underperformed due to its skewed activation distributions. Instead, 99.9th percentile calibration was adopted. ResNet50, with more stable activations, continued to benefit from entropy calibration consistent with findings in \cite{migacz2017nvidia}.\\ For uniform INT8 models (Table~\ref{table:2}), model size reflects on-disk footprint. For mixed-precision configurations (Table~\ref{table:3}), size was estimated theoretically by summing each layer’s parameter count multiplied by its assigned bit-width. This excludes activations and biases, and assumes weights are restored to FP32 at inference. Full W-bit and A-bit configurations are detailed in Table~\ref{table:3} and visualized in Figures~\ref{fig:resnet50 w-bit} and \ref{fig:mobilenetv2 w-bit}.
+
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of mixed-precision QAT methods on ResNet50 and MobileNetV2. Accuracy drop and compression ratio are reported relative to the full-precision baseline. Since the bit-width of weights is fixed across configurations, model size and CR remain constant within each group.}
+\label{table:3}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model} & \textbf{W-bit} & \textbf{A-bit} & \textbf{Top-1 Acc(\%)} & \textbf{Size(MB)} & \textbf{Acc drop(\%)} & \textbf{CR} \\
+\midrule
+\multirow{3}{*}{ResNet50}
+& \multirow{3}{*}{4MP} & 8 & 95.42 & 18.76 & 0.68 & 5.07 \\
+&                      & 6 & 95.33 & 18.76 & 0.77 & 5.07  \\
+&                      & 4 & 90.10 & 18.76 & 6.0 & 5.07 \\
+\cmidrule{2-7}
+& \multirow{3}{*}{2MP} & 8 & 92.86 & 15.01 & 3.24 & 6.34\\
+&                        & 6 & 92.52 & 15.01 & 3.58 &  6.34\\
+&                        & 4 & 84.33 & 15.01 & 11.77  & 6.34\\
+\midrule
+\multirow{3}{*}{MobileNetV2}
+& \multirow{3}{*}{4MP} & 8 & 91.42  & 1.97  & 2.08 & 5.16 \\
+&                      & 6 & 86.73  & 1.97 & 6.77 &  5.16\\
+&                      & 4 & 22.18  & 1.97  & 71.32 & 5.16 \\
+\cmidrule{2-7}
+& \multirow{3}{*}{2MP} & 8 & 87.67  & 1.81  & 5.83 & 5.61 \\
+&                        & 6 & 80.19  & 1.81 & 13.31 &  5.61\\
+&                        & 4 & 14.81  & 1.81  & 78.69 & 5.61\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{figure/Resnet50MP.png}
+    \caption{Layer wise bit-width allocation of weights (W-bit), for ResNet50 - 4MP vs 2MP configuration. }
+    \label{fig:resnet50 w-bit}
+\end{figure}
+\vspace{-4.5em}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{figure/Mobilenetv2MP.png}
+    \caption{Layer wise bit-width allocation of weights (W-bit), for MobileNetV2 - 4MP vs 2MP configuration. }
+    \label{fig:mobilenetv2 w-bit}
+\end{figure}
+
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of implicit quantization methods on ResNet50 and MobileNetV2 (batch size = 1), showing latency, throughput, and speed-up relative to the full-precision baseline.}
+\label{table:4}
+\begin{tabular}{lcccc}
+% \begin{tabular}{ll@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r}
+\toprule
+\textbf{Model} & \textbf{Method} & \textbf{Latency(ms)} & \textbf{Throughput(img/s)} & \textbf{Speed-up} \\
+\midrule
+\multirow{3}{*}{ResNet50}
+& FP16 & 6.56 & 152.37 & 1.91 \\
+& PTQ  & 4.46 & 224.04 & 2.81 \\
+& QAT  & 4.64 & 215.38 & 2.70 \\
+\midrule
+\multirow{3}{*}{MobileNetV2}
+& FP16 & 2.51 & 398.76 & 2.47 \\
+& PTQ  & 1.31 & 762.17 & 4.74 \\
+& QAT  & 2.03 & 492.96 & 3.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\newpage
+\section{Quantization Results for Segmentation}
+\subsection{Base Model Result}
+The FCN-ResNet18 architecture was adopted as a baseline for semantic segmentation on the Cityscapes dataset. It was constructed by replacing the default ResNet101 backbone in the predefined FCN-ResNet101 model \cite{Resnet50-2015} with a lightweight ResNet-18 backbone. Feature maps were extracted from the layer4 block, and a custom classifier was designed to accommodate ResNet-18’s 512 output channels, predicting 19 Cityscapes classes. To address the dataset’s class imbalance, the model was trained using weighted cross-entropy loss, with higher weights assigned to underrepresented classes. The model was trained on images resized to $512 \times 1024$, and optimized with Adam with learning rate at 0.0003 and batch size of 8. Although training was scheduled for 50 epochs, early stopping was triggered at epoch 37 as validation accuracy and IoU stabilized. Figure~\ref{fig:fcnresnet18_metrics} illustrate the training dynamics, showing validation pixel accuracy steadily improving to 92.3\% and validation mIoU reaching 58.3\%. Table~\ref{table:5} summarizes the baseline full-precision inference performance of FCN-ResNet18 on an input image resolution of $1024 \times 2048$, achieving a latency of 18.99ms and throughput of 52.64 with a batch size of 1. These baseline results serve as a reference point for evaluating the impact of subsequent quantization methods.
+
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/fcn-resnet18_accuracy.png}
+        \caption{Accuracy}
+        \label{fig:fcnresnet18_acc}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/fcn-resnet18_loss.png}
+        \caption{Loss}
+        \label{fig:fcnresnet18_loss}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/fcn-resnet18_iou.png}
+        \caption{IoU}
+        \label{fig:fcnresnet18_iou}
+    \end{subfigure}
+    \caption{Training and validation metrics (accuracy, loss, and IoU) for FCN-ResNet18 over 37 epochs.}
+    \label{fig:fcnresnet18_metrics}
+\end{figure}
+
+
+
+\renewcommand{\arraystretch}{1.2} % Reduce row height (default is 1.5 or 1.2)
+\begin{table}[htbp]
+\centering
+\caption{Baseline performance of FCN-ResNet18 on Cityscapes with full precision, on input size $1024 \times 2048$ and batch size = 1}
+\label{table:5}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{mIoU(\%)} & \textbf{Latency(ms)} & \textbf{Throughput(img/s)} & \textbf{Size(MB)} \\
+\midrule
+FCN-ResNet18    &58.26 & 18.99 & 52.64  & 82.66 \\
+\bottomrule
+\end{tabular}
+\end{table} 
+
+\subsection{Evaluation of Quantization Methods}
+Similar to the classification models, FCN-ResNet18 was evaluated using TensorRT with implicit quantization. As shown in Table~\ref{table:6}, QAT was fine tuned for 5 epochs with a learning rate of 0.0001, it maintained segmentation quality with minimal degradation while providing substantial model compression. In contrast, PTQ led to a noticeable decline in both pixel accuracy and mIoU, despite achieving a similar level of compression. Figures~\ref{fig:FCN-ResNet18-FP32} and~\ref{fig:resnet18ptq_qat} visually confirm these differences: FP32 and QAT outputs maintain fine object boundaries, while PTQ introduces visible distortions, particularly around small or thin structures that are underrepresented in the Cityscapes dataset. These distortions result from quantization noise and the absence of retraining. Overall, QAT proves more effective, offering high compression with minimal loss in segmentation quality.
+
+\renewcommand{\arraystretch}{1.2} % Reduce row height (default is 1.5 or 1.2)
+\begin{table}[htbp]
+\centering
+\caption{Comparison of implicit quantization methods on FCN-ResNet18: accuracy drop and compression ratio relative to full-precision
+baseline.}
+\label{table:6}
+\begin{tabular}{lccccc}
+% \begin{tabular}{ll@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r}
+\toprule
+\textbf{Model} & \textbf{Method} & \textbf{mIoU(\%)} & \textbf{Size(MB)} & \textbf{Acc drop(\%)} & \textbf{CR} \\
+\midrule
+\multirow{3}{*}{FCN-ResNet18}
+& FP16 &58.26 & 25.06 & 0.00  & 3.29 \\
+& PTQ  &43.98 & 12.82 & 14.28  & 6.44  \\
+& QAT  &57.99 & 12.66 & 0.27  & 6.52  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To guide mixed-precision quantization for semantic segmentation, gradient-based sensitivity analysis was performed on FCN-ResNet18. As shown in Figure~\ref{fig:fcn_sensitivity}, the early backbone layers exhibit the highest sensitivity and were assigned higher precision (e.g., 8-bit or 4-bit) to preserve spatial features critical for dense pixel-wise prediction. In contrast, both intermediate residual blocks and the final classifier layer demonstrated lower sensitivity and were quantized more aggressively. This behavior reflects the reliance of semantic segmentation on accurate low-level feature encoding, while later layers, operating on semantically rich representations, are more tolerant to reduced precision. These insights guided the bit-width allocation in the 4MP and 2MP configurations evaluated in Table~\ref{table:7} and visualized in Figure~\ref{fig:fcn-resnet18 w-bit}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figure/fcnresnet18_sensitivity.PNG}
+    \caption{Layer-wise sensitivity analysis of FCN-ResNet18, derived from first-order gradient-based metrics. Peaks correspond to layers that are more sensitive to quantization noise and were preserved at higher precision during bit allocation.}
+    \label{fig:fcn_sensitivity}
+\end{figure}
+
+Qualitative segmentation outputs for the mixed-precision configurations are shown in Figures~\ref{fig:resnet18ptq_qat_4mp} and~\ref{fig:resnet18ptq_qat_2mp}, illustrating that lower activation precision leads to noticeable visual degradation particularly in fine object boundaries and class separations. These trends are quantitatively supported by the results in Table~\ref{table:7}, which show a minimal performance drop when reducing activations from 8 to 6 bits, but a substantial degradation at 4-bit precision across both 4MP and 2MP configurations. Activation precision plays a critical role in preserving performance, particularly in dense prediction tasks where spatial detail is essential. These observations are consistent with prior work in object detection~\cite{HAWQV2-2019}, further reinforcing the importance of maintaining adequate activation precision. Table~\ref{table:8} compares the inference performance of FCN-ResNet18 under different quantization strategies. PTQ achieves the highest speed-up, with the lowest latency and highest throughput. QAT also improves performance, achieving 9.40 ms latency and 106.27 FPS, corresponding to a 2.02× speed-up. While PTQ offers greater acceleration, it compromises segmentation quality, whereas QAT provides a better balance between accuracy and efficiency.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of mixed-precision QAT methods on FCN-ResNet18. Accuracy drop and compression ratio are reported relative to
+the full-precision baseline. Since the bit-width of weights is fixed across configurations, model size and CR remain constant within each group.}
+\label{table:7}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model} & \textbf{W-bit} & \textbf{A-bit} & \textbf{mIoU(\%)} & \textbf{Size(MB)} & \textbf{Acc drop(\%)} & \textbf{CR} \\
+\midrule
+\multirow{3}{*}{FCN-ResNet18}
+& \multirow{3}{*}{4MP} & 8 & 57.52 & 10.53 & 0.74 & 7.84 \\
+&                      & 6 & 57.29 & 10.53 & 0.97 & 7.84  \\
+&                      & 4 & 47.74 & 10.53 & 10.52 & 7.84 \\
+\cmidrule{2-7}
+& \multirow{3}{*}{2MP} & 8 & 56.20 & 9.56 & 2.06 & 8.64\\
+&                        & 6 & 54.05 & 9.56 & 4.21 &  8.64\\
+&                        & 4 & 46.30 & 9.56 & 11.96  & 8.64\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.0\linewidth]{figure/fcn-resnet18MP.png}
+    \caption{Layer wise bit-width allocation of weights (W-bit), for FCN-ResNet18 - 4MP vs 2MP configuration. }
+    \label{fig:fcn-resnet18 w-bit}
+\end{figure}
+% \vspace{-4.5em}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of implicit quantization methods on FCN-ResNet18 (batch size = 1), showing latency, throughput, and speed-up relative to the full-precision baseline.}
+\label{table:8}
+\begin{tabular}{lcccc}
+% \begin{tabular}{ll@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r@{\hskip 10pt}r}
+\toprule
+\textbf{Model} & \textbf{Method} & \textbf{Latency(ms)} & \textbf{Throughput(img/s)} & \textbf{Speed-up} \\
+\midrule
+\multirow{3}{*}{FCN-ResNet18}
+& FP16 & 11.17 & 89.47 & 1.70 \\
+& PTQ  & 8.08 & 123.73 & 2.35 \\
+& QAT  & 9.40 & 106.27 & 2.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figure/original.PNG}
+    \caption{FCN-ResNet18-FP32}
+    \label{fig:FCN-ResNet18-FP32}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/PTQ.PNG}
+        \caption{PTQ}
+        \label{fig:fcnresnet18_PTQ}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/QAT.PNG}
+        \caption{QAT}
+        \label{fig:fcnresnet18_QAT}
+    \end{subfigure}
+    \caption{Predicted segmentation outputs of FCN-ResNet18 on PTQ and QAT quantization methods.}
+    \label{fig:resnet18ptq_qat}
+\end{figure}
+% \vspace{1.75em} % <-- reduce vertical space between the two figures
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/4mp_a8.PNG}
+        \caption{4MP-A8}
+        \label{fig:fcnresnet18_PTQ}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/4mp_a6.PNG}
+        \caption{4MP-A6}
+        \label{fig:fcnresnet18_QAT}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/4mp_a4.PNG}
+        \caption{4MP-A4}
+        \label{fig:fcnresnet18_4MP_A8}
+    \end{subfigure}
+    \caption{Predicted segmentation outputs for FCN-ResNet18 under 4MP-A8, 4MP-A6, and 4MP-A4 configurations.}
+    \label{fig:resnet18ptq_qat_4mp}
+\end{figure}
+% \vspace{-2.5em} % <-- reduce vertical space between the two figures
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/2mp_a8.PNG}
+        \caption{2MP-A8}
+        \label{fig:fcnresnet18_PTQ}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/2mp_a6.PNG}
+        \caption{2MP-A6}
+        \label{fig:fcnresnet18_QAT}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure/2mp_a4.PNG}
+        \caption{2MP-A4}
+        \label{fig:fcnresnet18_4MP_A8}
+    \end{subfigure}
+    \caption{Predicted segmentation outputs for FCN-ResNet18 under 2MP-A8, 2MP-A6, and 2MP-A4 configurations.}
+    \label{fig:resnet18ptq_qat_2mp}
+\end{figure}
+
+\newpage
+\section{Evaluation of Quantization Trade-offs}
+
+MobileNetV2 shows high sensitivity to quantization under 4MP-A4 and 2MP-A4 settings (Figure~\ref{fig:acc_drop_comparison}). Although ReLU6 helps by bounding activation values, the clipping at 6 can restrict expressiveness and amplify quantization errors at lower bit-widths. In contrast, FCN-ResNet18 performs more robustly in mixed-precision settings, maintaining accuracy more effectively. However, reducing activation precision below 6 bits leads to noticeable degradation in segmentation performance, likely due to the loss of fine-grained spatial information critical to semantic segmentation tasks. Among all configurations, 2MP-A8 consistently offers a favorable trade-off between accuracy retention and compression across all models.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figure/output(4).png}
+    \caption{Accuracy drop for ResNet50, MobileNetV2, and FCN-ResNet18 across FP16, PTQ, QAT, and mixed-precision (4MP, 2MP) quantization methods.}
+    \label{fig:acc_drop_comparison}
+\end{figure}
+
+FCN-ResNet18 achieves the highest compression ratio—up to 8.64×—particularly with 2MP configurations (Figure~\ref{fig:compression_comparison}). This is attributed to its smaller baseline model size, concentration of weights in fewer layers, and a lightweight decoder that tolerates aggressive quantization. ResNet50 and MobileNetV2 show steady but comparatively lower gains. Across all models, mixed-precision quantization (MP-QAT) significantly outperforms uniform precision approaches like PTQ and QAT.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figure/3model_CR.png}
+    \caption{Compression ratio comparison for ResNet50, MobileNetV2, and FCN-ResNet18 across FP16, PTQ, QAT, and mixed-precision (4MP, 2MP) quantization methods.}
+    \label{fig:compression_comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figure/advscompression.png}
+    \caption{Trade-off between accuracy drop and compression ratio across quantization configurations for ResNet50, MobileNetV2, and FCN-ResNet18. Configurations such as 2MP-A8 and 4MP-A8 demonstrate favorable compression with minimal accuracy loss. MobileNetV2 exhibits high sensitivity under low-bit configurations (e.g., 2MP-A4), while FCN-ResNet18 maintains robustness even under aggressive compression.}
+    \label{fig:acc_vs_cr_tradeoff}
+\end{figure}
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figure/3model_SP.png}
+    \caption{Inference speed-up comparison for ResNet50, MobileNetV2, and FCN-ResNet18 across FP16, PTQ, and QAT.}
+    \label{fig:speedup_comparison}
+\end{figure}
+
+MobileNetV2 consistently achieves the highest inference speed-up across all quantization methods as shown in figure \ref{fig:speedup_comparison}. This is due to its lightweight architecture, characterized by depthwise separable convolutions and a significantly lower parameter count compared to ResNet50 and FCN-ResNet18. While all models benefit from quantization in terms of throughput, the structural efficiency of MobileNetV2 allows it to capitalize more effectively on low-precision operations. PTQ remains the most effective in accelerating inference, followed by QAT and FP16.
+
+%##################
+
+\subsection{Discussion}\label{discussion}
+
+This section discusses the key findings of the study in light of the research questions posed in Section~\ref{research_questions}. The experiments focused on image classification using MobileNetV2 and ResNet50, and semantic segmentation using FCN-ResNet18, applying quantization as a model compression strategy to improve inference efficiency. The observations drawn from the results help clarify the trade-offs involved and the practical viability of different quantization methods.\\
+
+\textit{RQ1: What is a desirable compression technique to achieve an efficient inference with reduced model size and fast inference?}\\
+
+Among the evaluated techniques, QAT emerges as the most desirable strategy across all models. In classification tasks, both ResNet50 and MobileNetV2 preserved accuracy while achieving notable reductions in model size and inference latency through QAT. This was particularly critical for MobileNetV2, where PTQ led to substantial performance degradation under low-bit configurations. In contrast, QAT maintained robustness even with constrained precision. For semantic segmentation, FCN-ResNet18 also retained high mIoU scores with QAT, confirming its effectiveness across vision tasks. However, mixed-precision configurations like 2MP-A8 offer a highly practical alternative. As shown in Figure~\ref{fig:acc_vs_cr_tradeoff}, which visualizes the trade-off between compression ratio and accuracy drop, 2MP-A8 achieves compression ratios of up to 8.64× with only a modest reduction in accuracy. This makes it particularly attractive for deployment scenarios where memory footprint or model size is a primary constraint. While QAT ensures minimal accuracy loss, the choice between QAT and 2MP-A8 ultimately depends on an application's tolerance for degradation versus its need for compactness. In summary, QAT provides the most reliable performance when accuracy is critical, whereas 2MP-A8 offers an efficient trade-off for resource-constrained environments.\\
+
+\textit{RQ2: How does the compression algorithm perform according to the objective determined in RQ1?}\\
+
+The performance of each quantization method varied depending on the model architecture and the specific task. PTQ proved useful in scenarios where retraining is not feasible such as with proprietary models or when computational resources are limited. This was evident in MobileNetV2 and ResNet50, where PTQ enabled faster inference and reduced model size. However, this came at the cost of reduced accuracy, particularly in MobileNetV2, which is more sensitive to aggressive quantization. In contrast, QAT demonstrated greater adaptability across both classification and segmentation tasks. For instance, in FCN-ResNet18, QAT preserved segmentation quality while still achieving notable improvements in efficiency. Additionally, mixed-precision quantization guided by gradient based sensitivity analysis proved effective in optimizing both performance and resource usage. Assigning higher precision to more sensitive layers and lower precision to robust ones allowed significant improvements in MobileNetV2 and FCN-ResNet18 without uniform performance degradation. This layer-wise, sensitivity aware strategy highlights the effectiveness of mixed-precision approaches when tailored to the specific requirements of the deployment environment.\\
+
+\textit{RQ3: What is the acceptable limit for quantization of neural networks for efficient inference without much loss in accuracy?}\\
+
+The results show that the impact of quantization on accuracy depends on how weights and activations are jointly compressed. While 6-bit activations often maintained performance when paired with moderately quantized weights, aggressive configurations like 2MP-A4 led to significant degradation especially in MobileNetV2 and FCN-ResNet18.
+As illustrated in Figure~\ref{fig:acc_vs_cr_tradeoff}, accuracy drops sharply when both weights and activations are pushed to lower bit-widths. In contrast, configurations like 2MP-A8 achieve high compression with minimal accuracy loss. Thus, instead of a fixed threshold, acceptable quantization limits depend on the balance between weight and activation precision, and should be guided by layer-wise sensitivity.
+
+\section{Limitations and Future Directions}
+While the findings demonstrate the effectiveness of quantization strategies in improving inference latency and reducing model size in deep neural networks, several limitations should be considered. All experiments were conducted on a cloud-based NVIDIA Tesla T4 GPU. Although this platform supports hardware-accelerated inference, it does not fully represent the constraints and variability encountered in real-world edge deployment scenarios, such as on mobile or embedded devices. The mixed-precision quantization approach in this study employed layer-wise bit-width assignment based on first order gradient based sensitivity analysis. While this method is computationally efficient, it may not fully capture interdependencies between layers that influence model robustness under quantization. Although improvements in inference speed and model size were observed, power consumption and energy efficiency were not directly measured. Future work could address these gaps by incorporating energy profiling and evaluating performance across a broader range of hardware platforms. Additionally, more advanced sensitivity metrics such as second-order derivative based methods or data-driven profiling may further improve precision assignment. It is also important to recognize that quantization, if applied without sufficient understanding of the system requirements, can lead to reduced model reliability, unintended biases, or incorrect outputs. Therefore, engineers must consider the safety and accuracy requirements of the target application when selecting a quantization method and deciding the extent of bit precision. Striking the right balance between computational efficiency and result fidelity remains a key responsibility in the deployment of quantized neural networks. Overall, this work provides a strong foundation for deploying quantized models on edge hardware that supports integer arithmetic, enabling efficient inference in resource-constrained environments.
+
+
+

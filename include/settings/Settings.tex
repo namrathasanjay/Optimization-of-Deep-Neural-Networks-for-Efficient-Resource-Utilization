@@ -9,8 +9,10 @@
 \usepackage[english]{babel}							% Language settings
 \usepackage[utf8]{inputenc}							% Input settings
 \usepackage{amsmath}								% Mathematical expressions (American mathematical society)
+\usepackage{booktabs}
 \usepackage{amssymb}								% Mathematical symbols (American mathematical society)
-\usepackage{graphicx}								% Figures
+\usepackage{graphicx}
+\usepackage{subcaption}% Figures
 \usepackage{subfig}									% Enables sub-figures
 \numberwithin{equation}{chapter}					% Numbering order for equations
 \numberwithin{figure}{chapter}						% Numbering order for figures
@@ -41,7 +43,20 @@
 
 		  	
 % Activate clickable links in table of contents  	
-\usepackage{hyperref}								
+\usepackage{hyperref}		
+\usepackage{booktabs}
+\usepackage{titlesec}
+\titlespacing*{\subsection}{0pt}{1.5ex minus .2ex}{1ex plus .2ex}
+\usepackage[justification=centering]{caption}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage[ruled,vlined]{algorithm2e}
+
+\usepackage{algpseudocode}
+\usepackage{multirow}
+\usepackage{chngcntr}
+% \counterwithin{table}{chapter}
+\usepackage{longtable}
 \hypersetup{colorlinks, citecolor=black,
    		 	filecolor=black, linkcolor=black,
     		urlcolor=blue}

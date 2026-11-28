@@ -1,155 +1,221 @@
 % CREATED BY DAVID FRISK, 2016
 
-\chapter{Theory}
-CNNs have a wide range of applications, with image classification and semantic segmentation being two of the most crucial in vision systems. This section reviews key concepts of CNNs, focusing on relevant layers and the selected model architecture. Additionally, it offers an overview of the quantization technique and the TensorRT toolkit employed for quantization, alongside related work in this field.
+\lstset{
+    basicstyle=\ttfamily\scriptsize,  % Use a smaller font to fit more text
+    breaklines=true,                     % Enable line breaking
+    breakatwhitespace=true,               % Allow breaks at whitespace
+    frame=single,                         % Add a frame around the listing
+    % xleftmargin=0.1em,                      % Adjust left margin
+    % framexleftmargin=0.1em,                  % Align frame with left margin
+    keywordstyle=\color{blue},            % Optional keyword color
+}
 
-\section{Deep Neural Networks}
-Neural networks with multiple layers and multiple interconnected neuron are referred to as \textit{deep Neural Networks (DNN)}. The simplest type of a neural network is the feed-forward neural network as shown in figure \ref{fig:ffnn}. 
+\chapter{Theory}\label{theory}
+CNNs have a wide range of applications, with image classification and semantic segmentation being two of the most crucial in vision systems. This chapter reviews key concepts of CNNs, focusing on relevant layers. Additionally, it offers an overview of the quantization technique and the TensorRT toolkit employed for quantization, alongside related work in this field.
+
+\section{Artificial Neural Networks}
+The architecture of an artificial neural network consists of individual units called neurons, designed to mimic the behavior of biological neurons in the brain \cite{ANNNeuron-2020}. Each neuron takes in inputs, applies weights and biases, and processes the result through an activation function to generate an output, as shown in figure \ref{fig:neuron}, the figures in this section are adapted from standard neuron diagrams commonly found in neural network literature.
+\begin{figure}[H]
+    \centering
+    \includegraphics{figure/ANN.PNG}
+%\includegraphics[width=0.45\linewidth, trim=3cm 11cm 3cm 11cm]{figure/leakyrelu.PNG}
+    \caption{A simplified structure of a single neuron in a neural network.}
+    \label{fig:neuron}
+\end{figure}
+A Neural network model receives \textit{input} as a set of features provided for the learning process. For instance, in semantic segmentation, the input typically consists of an array of pixel values representing an image, where each pixel is assigned a label corresponding to a specific feature or region within the image. \textit{Weights} scale inputs to highlight important features, while the transfer function aggregates inputs into a single value for the activation function. Activation functions introduce non-linearity, enabling the network to model complex relationships. Some of the most commonly used activation functions include Relu \cite{ReLU-2019}, Sigmoid \cite{activationFunction-2022}, Tanh \cite{activationFunction-2022}. Bias shifts the activation output, improving the network's ability to fit data. The output $y_k$ from figure \ref{fig:neuron} can be represented as:
+
+\begin{equation}
+y_k = \phi\left(\sum_{i=1}^{m} w_{ki} x_i + b_k\right)
+\end{equation}
+Where $y_k$ is output, $x_i$ is input, $\phi$ is the activation function, $w_ki$ is the weight and $b_k$ is bias. The simplest type of a neural network is the feedforward neural network as shown in figure \ref{fig:ffnn} \cite{DLPractioner-2017}. 
 
 \begin{figure}[H]
     \centering
-    \includegraphics{figure/ffnn.PNG}
+    \includegraphics{figure/FFNN.PNG}
 %\includegraphics[width=0.45\linewidth, trim=3cm 11cm 3cm 11cm]{figure/leakyrelu.PNG}
-    \caption{Feed forward neural network (FNN)\cite{DLPractioner-2017}}
+    \caption{Feedforward Neural Network}
     \label{fig:ffnn}
 \end{figure}
 
-This type of network uses fully-connected layers, where each neuron forwards its output to all neurons in the subsequent layer. The intermediate layers between the input and output are known as hidden layers. The output layer generates a set of probability values for mutually exclusive classes, with the final layer typically being a softmax activation layer that transforms the output into a probability distribution. 
+In the above figure, information only traverses from a lower layer to a higher
+layer. There are no connections between neurons in the same layer, and there are no connections that transmit data from a higher layer to a lower layer. 
 
 \subsection{Convolutional Neural Networks}
-Convolutional neural networks (CNNs) are a type of neural network designed specifically for recognizing patterns in data that is best represented in a grid-like structure, such as images \cite{GradientBased-1998}. Although it is possible to flatten this data and use a standard FNN, doing so results in the loss of valuable spatial information. Instead, CNNs maintain the multidimensional nature of the data in both input and hidden layers, which would typically require a large number of weights. However, unlike FNNs, where each unit in a layer is connected to every unit in the next layer, CNNs use sparse connections, meaning that each unit only interacts with a subset of the following units. This approach reflects the idea that a pixel in an image is more likely to be related to nearby pixels that form part of the same shape or object, rather than all pixels in the image. Additionally, CNNs employ weight sharing, where the same set of weights is applied across all unit pairs in a layer.
+Convolutional neural networks (CNNs) are a type of neural network designed specifically for recognizing patterns in data that is best represented in a grid-like structure, such as images \cite{GradientBased-1998}. Although it is possible to flatten this data and use a standard Feedforward Neural Network (FFNN), doing so results in the loss of valuable spatial information. Instead, CNNs maintain the multidimensional nature of the data in both input and hidden layers, which would typically require a large number of weights. However, unlike FFNNs, where each unit in a layer is connected to every unit in the next layer, CNNs use sparse connections, meaning that each unit only interacts with a subset of the following units. This approach reflects the idea that a pixel in an image is more likely to be related to nearby pixels that form part of the same shape or object, rather than all pixels in the image. Additionally, CNNs employ weight sharing, where the same set of weights is applied across all unit pairs in a layer. Vision tasks are defined by the principles of locality and translation invariance. The exceptional performance of CNNs in these tasks is largely credited to their biases of locality and weight sharing encoded into their short convolutions \cite{BiasWeightSharing-2024}. The reasoning behind this is, that these biases align with the characteristics of vision tasks, where local and spatially varying signals influence the output \cite{GensDeepSN-2014}. Unlike CNNs, Locally Connected Networks (LCN) incorporate only locality, while Fully Connected Networks (FCN) lack both locality and weight sharing, thus leading to higher sample complexity as compared to CNNs. \newline
+\newline CNNs are also characterized by their ability to learn hierarchical features. Early layers capture simple features such as edges and corners \cite{VisualizingCNN-2013}, middle layers detect more complex patterns such as textures and object parts, and deeper layers combine these patterns into high-level representations, such as objects or classes. This hierarchical feature learning is a cornerstone of CNN's success in vision tasks \cite{Goodfellow-2016}. Furthermore, CNNs include non-linear processing units, such as ReLU, Sigmoid or Swish activation functions, after convolutional layers. These activations introduce non-linearity, enabling CNNs to model complex, non-linear relationships between inputs and outputs \cite{RELU-2010}. Another essential component of CNNs is subsampling layers (e.g., MaxPooling, AveragePooling), which reduce the spatial dimensions of feature maps. These layers improve computational efficiency, add translational invariance, and help the model focus on the most important features, regardless of their location in the image \cite{Pooling-2010}. CNNs are trained using backpropagation, where gradients are computed for all parameters (filters, biases) and updated via optimization techniques like SGD or Adam. In-order to improve generalization and prevent overfitting, CNNs often employ regularization techniques such as dropout and batch normalization, as well as data augmentation methods like cropping, flipping, and rotation. The scalability of CNNs allows them to handle large datasets and complex tasks effectively, making them a cornerstone of modern computer vision applications \cite{Goodfellow-2016}. Transfer learning—using pretrained models on large datasets like ImageNet—enables CNNs to be fine-tuned for specific tasks, significantly reducing training time and computational resources \cite{TransferLEarning-2014}. \newline \newline However, CNNs are not without limitations. They require large labeled datasets and are computationally expensive, especially due to the high cost of operations in layers such as convolutional, fully connected, and pooling layers.  To address their computational challenges, optimization techniques such as quantization can be employed. Quantization reduces the precision of weights and activations, for instance, from 32-bit floating-point to lower-precision formats like 8-bit integers, significantly improving inference speed and reducing memory usage without substantial loss in accuracy.
 
 \subsubsection{Convolutional Layer}
-Convolutional layers are the core of CNNs, as they hold the learned kernels (weights) responsible for extracting features to differentiate images—whether for image classification or pixel-wise labeling in tasks like semantic segmentation. A convolution operates as a sliding dot product, where the kernel moves across the input matrix, computing the dot product between the kernel and the input at each position as if they were vectors, creating \textit{feature maps} that highlights the presence of specific patterns. 
+Convolutional layers are the core of CNNs, as they hold the learned kernels (\textit{weights}) responsible for extracting features to differentiate images in image classification and semantic segmentation tasks. A convolution operates as a sliding dot product, where a kernel moves across the input matrix, computing the dot product between the kernel and input at each position, creating \textit{feature maps} that highlight patterns. 
+
 \begin{figure}[H]
     \centering
     \includegraphics[scale=0.65]{figure/convolution-dot-product.PNG}
-    \caption{Convolution operation representation, where kernel \textit{K} is convolved across Input Image \textit{I}, resulting in dot product that are feature maps. \cite{DRNs-2020}}
+    \caption{Convolution operation representation, where kernel \textit{K} is convolved across Input Image \textit{I}, resulting in feature maps.}
     \label{fig:Convolution operation}
 \end{figure}
 
-The above figure \ref{fig:Convolution operation}, represents convolution operation discussed above, where a dot product is computed between two 2D matrices: \textit{I}, the input image, and \textit{K}, a learnable kernel. As \textit{K} slides over \textit{I}, it generates a 2D festure map that captures features like edges, colors and orientation. Stacking multiple convolutional layers extracts progressively complex features, creating a Deep Convolutional Neural Network. Mathematically it can be defined as: \\
-For a given position \textit{(i,j)}, output feature map:
+Mathematically, for a given position \textit{(i,j)}, the output feature map is:
 
 \begin{equation}
 (I * K)(i, j) = \sum_{m=0}^{M-1} \sum_{n=0}^{N-1} \text{I}(i + m, j + n) \cdot K(m, n)
-\end{equation} \\
+\end{equation}
 
-The weights in the kernel remain constant as it moves across the image, a process known as parameter sharing. This significantly decreases the number of parameters the model must learn, accelerating training and enhancing efficiency. \cite{ReviewCNN-2021}. During training, certain parameters, like weights, are adjusted through backpropagation and gradient descent. However, there are three hyperparameters such as kernel size, stride, and padding that influence the output volume size and must be defined before training begins. These hyperparameters determine the spatial dimensions of the feature maps generated by the convolutional layer. The kernel size specifies the number of values in the input layer that are combined to produce a single value in the output layer. A larger kernel size typically reduces spatial dimensions more rapidly by aggregating information over a larger area. For example, applying a 3x3 kernel on a 4x4 input matrix yields a 2x2 output matrix, while a 2x2 kernel results in a 3x3 output matrix. Stride defines the distance the kernel moves with each step across the input image. A stride of 1 slides the kernel one pixel at a time, while a stride of 2 skips every other pixel. Increasing the stride reduces the spatial dimensions by bypassing pixels, resulting in fewer sliding operations and a smaller output feature map. Padding adds extra pixels with zeros around the input borders to adjust feature map size. Without padding, dimensions shrink as the kernel can't fully cover the edges. When padding is used, dimensions are preserved, allowing full input coverage. \\ \\Relationship between these parameters w.r.t matrices in figure\ref{fig:Convolution operation} assuming padding is applied :
+The parameter sharing in convolutional layers significantly reduces the number of trainable parameters compared to fully connected layers, making CNNs more efficient. However, key hyperparameters such as kernel size, stride, and padding determine the spatial dimensions of the feature maps. The kernel size defines the receptive field of each neuron, the stride controls the step size of the kernel across the input image, and padding adds zero pixels to preserve spatial dimensions. The relationship between these parameters is given by:
+
 \begin{equation} 
 \text{Output dimension} = \frac{\textit{I} - \textit{K} + 2 \times \textit{P}}{\textit{S}} + 1 
 \end{equation}
 
-where \textit{I} is input image dimension, \textit{K} is kernel size, \textit{P} is padding size and \textit{S} is stride.
+where \textit{I} is the input image dimension, \textit{K} is the kernel size, \textit{P} is the padding size, and \textit{S} is the stride.
 
-While convolutional layers are essential for feature extraction, increasing the network depth also raises model complexity, resulting in higher computational demands. AlexNet\cite{Alexnet-2012}, for instance, has 8 layers with 60 million parameters and requires 729 million FLOPs to classify a single image. 
+%### **Quantization of Convolutional Layers**
+Convolutional layers account for the majority of computational cost in CNNs due to their high FLOP count. For instance, AlexNet \cite{Alexnet-2012} has 60 million parameters and requires 729 million FLOPs per image. INT8 quantization significantly reduces memory and computation by replacing FP32 multiplications with integer operations. In models like MobileNetV2, the 1x1 pointwise convolutions contribute the most to computational cost and are primary targets for quantization. Similarly, depthwise convolutions, although computationally lighter, also benefit from quantization. In ResNet50, both the 3x3 convolutions for feature extraction and the 1x1 bottleneck convolutions for dimensionality reduction require quantization. In ResNet18-FCN, the 3x3 convolutions in residual blocks and the 1x1 convolutions in the segmentation head are quantization targets. 
 
-\subsubsection{Fully connected Layer}
-The name of the full-connected layer aptly describes itself. As mentioned earlier, the pixel values of the input image are not directly connected to the output layer in partially connected layers. However, in the fully-connected layer, each node in the output layer connects directly to a node in the previous layer. \\ \\This layer performs the task of classification based on the features extracted through the previous layers and their different filters. While convolutional and pooling layers tend to use ReLu functions, FC layers usually leverage a softmax activation function to classify inputs appropriately, producing a probability from 0 to 1.
+\subsubsection{Fully Connected Layer}
+Fully connected (FC) layers play a crucial role in CNN architectures by transforming the high-dimensional feature maps into a final output representation suitable for classification. Each neuron in the FC layer is densely connected to all neurons in the previous layer, allowing the model to learn complex relationships between extracted features and target labels. These layers are typically found at the end of CNN models and serve as the final decision-making stage.
 
-\section{Image Classification}
-Image classification is where a computer can analyse an image and identify the \textit{class} the image falls under(Or a probability of the image being part of a \textit{class}). A class is essentially a label, for instance, \textit{car}, \textit{animal}, \textit{building} and so on. 
-For example, you input an image of a sheep. Image classification is the process of the computer analysing the image and telling you it’s a sheep(Or the probability that it’s a sheep). Early image classification relied on raw pixel data. This meant that computers would break down images into individual pixels. The problem with this technique is that two pictures of the same thing can look very different. They can have different backgrounds, angles, poses, etc. This made it quite the challenge for computers to correctly ‘see’ and categorise images. However, the use of deep learning in image classification, most often involves convolutional neural networks. Deep learning allows machines to identify and extract features from images. This means they can learn the features to look for in images by analysing lots of pictures. So, programmers don’t need to enter these filters by hand. Image classification has a few uses — and vast potential as it grows in reliability. An example of what makes it useful is in self-driving cars, which use image classification to identify what’s around them. i.e. trees, people, traffic lights and so on. 
+FC layers perform matrix multiplications, where each input neuron contributes to every output neuron. Unlike convolutional layers, which utilize local spatial hierarchies, FC layers learn global feature relationships across the entire input. This makes them particularly effective in classification tasks, where the model needs to consolidate extracted features into a single prediction. However, due to their dense connections, FC layers introduce a high number of parameters, leading to large memory consumption and increased inference latency, especially in deep networks.
 
-In this work, we focus on image classification, where the task is to find a mapping
-of the form:
+FC layers tend to be memory-bound rather than compute-bound, meaning quantization primarily benefits storage and memory bandwidth. Quantizing FC layers reduces the memory footprint by compressing parameters from FP32 to INT8, leading to a fourfold reduction in size. 
+
+For an input vector \textit{X} and weight matrix \textit{W}, an FC layer performs:
+
 \begin{equation}
-X \rightarrow{Y}
+Y = WX + B
 \end{equation}
-where X is a space of images and Y is a set of discrete classes. In practice, an image
-is typically represented as a three-dimensional tensor of fixed size. Hence, we can
-rewrite (2.5) as:
-\begin{equation}
-R^{(w \times h \times c)} \rightarrow{Y}
-\end{equation}
-where w and h represent the width and height of the images, respectively, and c
-represents the number of color channels (e.g. three for red, green and blue). Once such a mapping has been found, it can be used to infer the classes of new images. One famous image classification task is the annually recurring ImageNet large scale visual recognition challenge (ILSVRC)\cite{Russakovsky2015ImageNetLS}. The ImageNet dataset consists of around 1.3 million images evenly distributed across 1,000 classes which describe the content of the images. While the ImageNet dataset was primarily compiled for ILSVRC, it is often used to benchmark novel image classification methods proposed by public research. For this thesis work we use one of the most popular dataset CIFAR10, which has 10 classes and ILSVRC 2012 imagenet-mini with 1000 classes and 3-5 images in each class is used.
 
-\newpage
-\section{Quantization}
-Quantization refers to the process of reducing the number of bits needed to represent a number on a computer, by mapping to a lower precision representation. In deep learning, quantization generally refers to converting from floating point (with dynamic range of the order of 1$^{-38}$ to 1x10$^{38}$) to fixed point integer (e.g. 8-bit integer between 0 and 255). Some information will be lost in quantization but researches show that with tricks in training, the loss in accuracy is manageable. In research there are two types of quantizations. Quantization with fine tuning also called \textit{Quantization Aware Training (QAT)} and \textit{Post Training Quantization (PTQ)}, the former approach is widely used in academic and in research. But the latter approach is widely used in the industry for it's feasibility in deployment on hardware with limited resources. QAT simulates the quantization noise in conventional training processes and trains the models with normal methods in float point 32 range, which are always used to finetune from an FP32 model \cite{krishnamoorthi2018quantizing}. Further improvements in quantization aware training by making the threshold trainable in the regular training process \cite{jain2020trained}, which could be seen as a training-based scale optimization method. Since these works do not apply sophisticated designs on training process, they can mainly deal with 8 bits width quantization and scarcely consider the effect from the intermediate storage. Besides, training a quantized model from scratch has high time complexity and needs the expert experience of both target tasks domain and quantization domain, especially in more complex tasks such as objection detection and face recognition. Due to the drawbacks mentioned above, INT8 post-training quantization becomes the major trend in most real quantization applications. In many cases, it is desirable to reduce the model size by compressing weights and/or quantize both weights and activations for faster inference, without requiring to re-train the model. Researches on this field include TensorRT (TRT) from Nvidia\cite{Migacz} and Tensorflow Lite from Google\cite{krishnamoorthi2018quantizing}. These two methods quantize the activation and weight scales according to either simple maximum absolute values or statistical characters, which still suffer unaccepted performance drop in some pre-trained networks. 
+where \textit{B} is the bias term. This dense operation scales poorly with increasing layer sizes, making it an ideal candidate for quantization. In models like MobileNetV2 and ResNet50, the final classification layer is fully connected and benefits from quantization. However, in ResNet18-FCN, which is a fully convolutional network, there are no FC layers, and instead, the 1x1 convolution layers serve a similar function. Quantizing FC layers significantly enhances inference efficiency, particularly in memory-constrained environments such as edge AI applications. Quantizing FC layers significantly enhances inference efficiency, particularly in memory-constrained environments such as edge AI applications.
 
+\section{Evaluation Tasks}
+Two types of evaluation tasks are conducted in this study to demonstrate the generality of the approach, ensuring its applicability across different model architectures and tasks. This section outlines the two evaluation tasks used: image classification and semantic segmentation.
+\subsection{Image Classification}
+Image classification is a fundamental computer vision task that assigns a single label to an image based on its visual content. In deep learning, it is typically formulated as a multiclass classification problem, where an input image is categorized into one of several predefined classes. Early classification models relied on manually crafted features and performed well on small datasets like CIFAR-10 and MNIST but struggled with real-world challenges such as lighting variations, background clutter, and intra-class diversity. The introduction of large-scale datasets like ImageNet \cite{Imagenet} revolutionized the field by enabling deep learning models to generalize across diverse object categories. A pivotal moment came in 2012 when AlexNet \cite{Alexnet-2012} outperformed traditional feature-engineering approaches in the ILSVRC competition, demonstrating the power of deep convolutional networks. This success laid the foundation for modern architectures such as ResNet50, MobileNetV2, and EfficientNet, which extract hierarchical patterns from images to achieve state-of-the-art performance. This thesis evaluates model performance on ImageNet-based classification tasks, where input images have a resolution of 224 × 224 pixels with three RGB channels. The analysis focuses on classification accuracy under different computational constraints, examining how model architecture and precision settings affect performance across various object categories.
 
-\subsection{Value Representation}
-In computer science, numbers are represented as sequences of bits. Real numbers are
-the most commonly represented values in machine learning and there are different
-methods to represent them:
-\begin{itemize}
-    \item Floating Point
-    \item Fixed Point
-\end{itemize}
-Floating point uses a mantissa and an exponent to represent real values — and both can vary. The exponent allows for representing a wide range of numbers, and the mantissa gives the precision. The decimal point can “float”, i.e. appear anywhere relative to the digits.
-If we replace the exponent by a fixed scaling factor, we can use integers to represent the value of a number relative to (i.e. an integer multiple of) this constant. The decimal point’s position is now “fixed” by the scaling factor. 
+\subsection{Semantic Segmentation}
+Semantic segmentation extends image classification by assigning a category label to each pixel in an image, providing a dense prediction of object regions within a scene. This fine-grained understanding is essential for applications such as autonomous driving, medical imaging, and scene parsing. Unlike classification, which produces a single label per image, segmentation differentiates multiple objects and background regions simultaneously. This thesis evaluates segmentation models on the Cityscapes dataset \cite{cityscapes-2016}, a widely used benchmark for urban scene understanding. The dataset includes high-resolution images with pixel-wise annotations for various object classes, making it suitable for assessing segmentation performance in real-world driving scenarios. The evaluation metric used is mean Intersection over Union (mIoU), which quantifies segmentation accuracy by measuring the overlap between predicted and ground-truth masks. The study analyzes segmentation performance under varying computational constraints, assessing how architectural choices and precision settings influence segmentation quality.
+
+\section{Quantization Techniques}
+In mathematics and DSP, quantization maps input values from a large, often continuous set to a smaller, finite set, similar to discretization in algorithms. In neural networks (NNs), it reduces the precision of weights and activations from a higher precision floating point to fixed-point integers or a lower floating point value. Quantization is classified into Quantization-Aware Training (QAT) and Post-Training Quantization (PTQ) depending on when it is applied. QAT integrates quantization into the training process, introducing quantization noise to help models adapt while remaining in the FP32 range, often requiring fine-tuning, whereas PTQ is performed after training. NNs are generally robust to quantization, maintaining accuracy even at lower bit widths. Their large parameter space enables different parameter sets to achieve near-optimal performance, allowing fine-tuning to compensate for precision loss. This flexibility makes a careful quantization design crucial for optimizing efficiency based on the model architecture. This section discusses key quantization strategies that are employed in this thesis work.
+
+\subsection{Quantization Design Scheme}\label{quantizationdesign scheme}
+Quantization maps full-precision floating-point values to discrete low-precision integers. The two primary methods are uniform and non-uniform quantization.\\ \\\textbf{Uniform} quantization maintains a constant step size across the entire range, mapping real values \({x}\) \(\in\) \([ \beta, \alpha ]\) to signed integer values with \textit{b} bit-width in range \newline \([-2^{b-1}, 2^{b-1} - 1]\), where values outside this range are clipped. It follows a linear transformation.
+
 \begin{figure}[H]
     \centering
-    \includegraphics[scale=0.65]{figure/value_representation.PNG}
-    \caption{Representation of floating point and fixed point format \cite{courbariaux2015training}}
-    \label{fig:floatingpointrep}
+    \includegraphics[scale=0.25]{figure/quant_mapping.png}
+    \caption{Quantization value mapping of real values to INT8, adapted from \cite{WuIntegerQuant-2020}.}
+    \label{fig:Value-mapping}
 \end{figure}
+\textbf{Affine quantization} as illustrated in figure \ref{fig:Value-mapping}(a), follows the transformation function:
+\begin{equation} 
+f(x) = S \cdot x + z
+\end{equation}
+Where \textit{S} is scale factor and \textit{z} is zero-point and \textit{x}, \textit{S}, \textit{z} \(\in\) \textbf{R}:
+\begin{equation} 
+S = \dfrac{2^{b-1}}{\alpha - \beta}
+\end{equation}
+\begin{equation} \label{eq:2.7}
+z = -\text{round}(\beta \cdot S) - 2^{b-1}
+\end{equation}
+zero point is to determine the corresponding position of 0 in the domain of \(x\) within the range of values. Quantization operation is defined as:\\
+\begin{equation}
+\text{clip}( x , \beta, \alpha ) =
+\begin{cases} 
+    \beta, & x < \beta \\
+    x, & \beta \leq x \leq \alpha \\
+    \alpha, & x > \alpha
+\end{cases}
+\end{equation}
 
-\subsection{Quantization Design Scheme}
-\subsubsection{Uniform vs Non-Uniform}
-\label{uniform}
-Quantization can be of two different types: uniform and non-uniform. The former is the easiest one and basically is a conversion from floating point to fixed point or to dynamic fixed point, this type preserves an equal spacing between consecutive represented value. The latter is not limited to equal spacing and it considers techinques like log domain quantization and learned quantization or weight sharing \cite{survey2017}. 
-\begin{figure}[H]
-    \centering
-    \includegraphics{figure/quantization.PNG}
-    \caption{Uniform and Non-uniform Quantizers}
-    \label{fig:quantizers}
-\end{figure}
-
-This thesis focuses on uniform quantization i.e asymmetric uniform
-quantization, as the non-uniform methods are typically not suitable for efficient hardware execution. It is a linear mapping among a floating-point variable to a fixed point one. A limited range for the floating-point is linearly mapped, with some losses, to a fixed point representation. It is possible to apply the quantization both for weights and activations. Quantization can improve a model performance both in terms of computational requirements and in model size. A low bit precision operation, clearly requires less energy to be performed. It is also possible to easily build, custom hardware to improve efficiency. With some extreme techniques, it is possible to use one-bit weights, hence converting the convolutional operation to a binary logic operation \cite{rastegari2016xnornet}. For what concerns the model dimensions, it is a common practice in machine learning to package a trained model as a single block ready to perform inference. Its size could potentially be a problem, particularly for edge devices (for example Resnet50 size is about 97.5 MB). With quantization, the size can be drastically reduced.
-
-
-\subsubsection{Uniform Affine Quantization}
-\label{uniformaffine}
-Uniform asymmetric quantization also known as uniform affine quantizer \cite{krishnamoorthi2018quantizing}. Consider a floating point variable with range (xmin, xmax) that needs to be quantized to the range (0, $N_{levels}-1$) where $N_{levels} = 256$ for 8-bits of precision. We derive two parameters: Scale ($\Delta$) and Zero-point (z) which map the floating point values to integers. The scale specifies the step size of the quantizer and floating point zero maps to zero-point. Zero-point is an integer, ensuring that zero is quantized with no error. This is important to ensure that common operations like zero padding do not cause quantization error. For one sided distributions, therefore, the range (xmin, xmax) is relaxed to include zero. For example, a floating point variable with the range (2.1, 3.5) will be relaxed to the range (0, 3.5) and then quantized. Note that this can cause a loss of precision in the case of extreme one-sided distributions. Once the scale and zero-point are defined, quantization proceeds as follows: \newline 
-\begin{equation}\tag{1}
-x_{int} = round(\dfrac{x}{\Delta})+z
+\begin{equation} 
+x_q = quantize(x, b, S, z) = \text{clip} \left( \text{round}(S \cdot x + z), -2^{b-1}, 2^{b-1} - 1 \right) \end{equation}
+The corresponding dequantization operation, that converts from integer back to original input real value i.e FP32 is defined as:
+\begin{equation} 
+x_{dq} = dequantize(x, b, S, z) = \dfrac{1}{S} ( x_q - z) 
+\end{equation} \\ \textbf{Scale quantization} \label{scale} uses only a scale factor, maintaining symmetric mapping around zero. The transformation function:
+\begin{equation} \label{eq:2.6}
+f(x) = S \cdot x
 \end{equation} 
-\begin{equation}\tag{2}
-x_{Q} = clamp(0, N_{levels} - 1, x_{int})
+scale factor and the quantization operation here is represented as:
+\begin{equation} 
+S = \dfrac{2^{b-1} - 1}{\alpha}
 \end{equation}
-where
-\begin{center}
-\begin{tabular}{ c c c }
- clamp(a, b, x) &  = a &     x $\leq$ a \\ 
-  & = x &     a $\leq$ x $\leq$ \\  
-  & = b &     x $\geq$    
-\end{tabular}
-\end{center}
-The de-quantization operation is:
-\begin{equation}\tag{3}
-x_{float} = (x_Q - z)\Delta
-\end{equation}
-While the uniform affine quantizer allows for storing weights and activations at
-8-bits of precision, there is an additional cost due to the zero-point.
-
-\subsubsection{Uniform Symmetric Quantization}
-A simplified version of the affine quantizer is the symmetric quantizer, which restricts
-zero-point to 0. With the symmetric quantizer \cite{krishnamoorthi2018quantizing}, the conversion operations simplify to:
-\begin{equation}\tag{4}
-x_{int} = round(\dfrac{x}{\Delta})+z
-\end{equation}
-\begin{equation}\tag{5}
-x_{Q} = clamp(\dfrac{-N_{levels}}{2}, \dfrac{N_{levels}}{2} - 1, x_{int}) \quad\quad\quad if\quad signed
-\end{equation}
-\begin{equation}\tag{6}
-x_{Q} = clamp(0, N_{levels} - 1, x_{int}) \quad\quad\quad if \quad un-signed
+\begin{equation} 
+x_q = quantize(x, b, S) = \text{clip} \left( \text{round}(S \cdot x), -2^{b-1}, 2^{b-1} - 1 \right) \end{equation}
+Equation \ref{eq2.13} defines the dequantization operation for scale quantization.
+\begin{equation} \label{eq2.13}
+x_{dq} = dequantize(x, b, S) = \dfrac{x_q}{S}
 \end{equation}
 
-The de-quantization operation is:
-\begin{equation}\tag{6}
-x_{float} = x_Q * \Delta
-\end{equation}
+\textbf{Non-Uniform} quantization uses a variable step size, offering higher precision for frequently occurring values through a non-linear transformation \( f(x) \):
+\begin{equation} 
+x_q = quantize(x, b, S, z) = \text{clip} \left( \text{round}(f(x)), q_{\min}, q_{\max} \right)\end{equation} 
+where \( f(x) \) determines the mapping, and \( q_{\min}, q_{\max} \) set the valid range. Techniques like \textit{logarithmic} and \textit{power-law quantization} help handle skewed distributions but increase computational cost. Therefore, we focus on uniform quantization-specifically scale quantization-due to its {hardware efficiency—integer arithmetic (addition, multiplication) remains fast and computationally cheap, making it ideal for practical deployment. \\ \newline
+\textbf{Quantization Granularity} defines how parameters are shared, from per-tensor (coarsest) to per-element (finest), with intermediate levels like per-channel scaling. In convolutional layers, per-channel quantization assigns unique scales to 3D kernels, optimizing precision while ensuring efficient computations. Per-tensor quantization is used for activations to simplify operations. In this thesis, we employ per-channel weight quantization alongside per-tensor activation quantization this was influenced by the suggestions given by authors in \cite{Krishnamoorti-2018}.\\
 
-%\newpage
-\iffalse To summarize from the above quantization approaches in non-uniform quantization, there are no restrictions for the discrete values within the finite quantization set. While in uniform quantization, the floating-point real numbers are linearly quantized into low-bit integers, with the same step value between two successive quantization integers. Therefore, uniform quantization can turn the floating-point operations into integer operations, which are more efficient than lookup tables used in non-uniform quantization.\fi
+\textbf{Calibration} is the process of selecting $\alpha$ and $\beta$ to define the range for model weights and activations, crucial for quantization. Common methods include:
+\begin{itemize}
+    \item Max: Captures the full range using the maximum absolute value.
+    \item Entropy: Minimizes information loss by optimizing KL divergence -  a measure of how much the quantized distribution diverges from the original floating-point distribution. This is the default method used by TensorRT \cite{migacz2017nvidia}
+    \item Percentile: Clips extreme values to improve precision for most data points.  For instance, 99\% calibration removes the top 1\% of values with the highest magnitudes.
+\end{itemize}
+Max calibration preserves the entire range but reduces precision, while entropy and percentile methods trade off outliers for better resolution of inlier values.\\
 
+ \subsection{Post Training Quantization}
+This approach quantizes a pre-trained model without retraining/fine-tuning, using a small calibration dataset to establish the clipping range for quantizing weights and activations during deployment. While PTQ efficiently reduces model size, it often leads to greater accuracy loss compared to QAT.
 
+\subsection{Quantization Aware Training}
+QAT integrates quantization operations into a neural network before training, allowing the model to adapt to quantized weights and activations. The quantized model is then fine-tuned for a few iterations to recover any accuracy loss. During the forward pass, fake quantization is applied by first mapping activations and weights to discrete integer levels and then dequantizing them back to floating point, simulating quantization effects while keeping computations in FP32. Since quantization is not naturally compatible with gradient-based learning, QAT employs the Straight-Through Estimator (STE) to approximate gradients \cite{HAWQV2-2019}. STE assigns a gradient of 1 within the valid range and 0 otherwise, enabling the model to learn as if quantization were a smooth operation. By incorporating low-precision arithmetic during training, QAT ensures that the final quantized model maintains high accuracy when deployed in an integer-based format for inference.
+  
 \section{Related Work}
-Deep networks are increasingly used for computer vision applications at the edge. Devices at the edge typically have lower compute capabilities and are constrained in memory and power consumption. It is also necessary to reduce the amount of communication to the cloud for transferring models to the device to save on power and reduce network connectivity requirements. There is a wide range of methods besides quantization which have been proposed to address the prohibitive memory footprint and inference latency/power of modern neural network architectures. These methods are typically orthogonal to quantization, and they include efficient neural architecture design\cite{gholami2018squeezenext, howard2017mobilenets}, knowledge distillation \cite{hinton2015distilling, romero2015fitnets}, model pruning \cite{li2017pruning, han2015learning, han2016deep}, and hardware and software co-design \cite{gholami2018squeezenext, sparseyolo, ding2019reqyolo}. This thesis work focuses on quantization \cite{rastegari2016xnornet, choi2018pact, courbariaux2016binaryconnect, dong2019hawq, zhang2018lqnets} which compresses the model
-by reducing the bit precision used to represent parameters and/or activations. Methods that binarize\cite{Courbariaux2015, hubara2016quantized} or ternarize\cite{li2016ternary} networks result in models with great inference efficiency as expensive multiplications and additions are replaced by bit-shift operations. However, quantizing models to binary often leads to strong performance degradation. Generally they need to be trained from scratch. An important challenge with quantization is that it can lead to significant performance degradation, especially in ultra-low bit precision settings. To address this, existing methods propose quantization-aware fine-tuning to recover lost performance \cite{baskin2019cat, jacob2017quantization, krishnamoorthi2018quantizing}. Importantly, this requires access to the full dataset that was used to train the original model. Not only can this be very time-consuming, but often access to training data is not possible. To address this, several papers focused on developing post-training quantization methods (also referred to as post quantization), without any fine-tuning/re-training. In particular, \cite{choukroun2019lowbit} proposes the OMSE method to optimize the L2 distance between the quantized tensor and the original tensor. Several new post-training quantization schemes have recently been suggested to handle statistical outliers. Works of\cite{meller2019same} suggests weight factorization that arranges the network to be more tolerant of quantization by equalizing channels and removing outliers. A similar approach has recently been suggested by \cite{zhao2019improving}, who suggests duplicating channels containing outliers and halving their values to move outliers toward the center of the distribution without changing network functionality. The recent works of\cite{nagel2019datafree} proposed Data Free Quantization (DFQ). It further pushes post-quantization to zero-shot scenarios, where neither training nor testing data are accessible during quantization. Another work that also performs zero shot quantization (ZEROQ) with no access to training or validation dataset is \cite{cai2020zeroq} enables mixed-precision quantization. This is achieved by optimizing for a distilled dataset (synthetic dataset), which is engineered to match the statistics of batch normalization across different layers of the network. ZEROQ supports both uniform and mixed-precision quantization.
+Early research focused on PTQ, where per-channel weight quantization and per-layer activation quantization at 8-bit precision helped preserve model accuracy \cite{Krishnamoorti-2018}. However, PTQ often suffered from accuracy degradation, particularly in activation-sensitive models. To address this, QAT was introduced, incorporating fake quantization during training to simulate low-precision arithmetic, thereby enabling better accuracy retention \cite{QAT-2017}. Recent advancements have expanded into non-uniform and adaptive bit-width quantization, aiming to optimize both efficiency and precision. A comprehensive survey highlighted techniques such as logarithmic and power-law quantization to better preserve frequently occurring values \cite{nonUniformQAT-2024}. Mixed-precision quantization improves accuracy–efficiency trade-offs by assigning different bit-widths to layers based on their sensitivity—retaining higher precision in critical layers while using lower precision elsewhere.
+Zero shot Quantization (ZeroQ) \cite{zeroQ-2020} introduced a zero-shot quantization method that eliminates the need for a calibration dataset by generating synthetic data that mimics the statistical properties of real activations. This enables quantization of pre-trained models without requiring access to sensitive or proprietary data. Hessian Aware Weight Quantization (HAWQ) \cite{HAWQDong-2019} leveraged second-order Hessian information, particularly the largest eigenvalues, to identify layers most sensitive to quantization. While effective, this approach is computationally expensive, and the bit-width search space grows exponentially with model depth, limiting its scalability. In contrast, Bit-Gradient Sensitivity Driven Mixed-Precision Quantization (BMPQ) \cite{BMPQ-2021} proposed a during-training approach that dynamically assigns bit-widths using first-order gradient-based bit-sensitivity analysis. It evaluates layer importance via normalized bit gradients and periodically solves an Integer Linear Program (ILP) to satisfy hardware constraints. Similarly, Chauhan et al \cite{PTQMP-2023} proposed a post-training method that estimates sensitivity using expected average gradient norms in the $\varepsilon$-neighborhood of convergence. Their ILP-based optimization assigns bit-widths to minimize estimated accuracy loss while respecting model size constraints. Both approaches demonstrate that first-order information can serve as an efficient and scalable alternative to second-order sensitivity metrics.
 
-\section{Nvidia Quantization Toolkit}
+\section{TensorRT Quantization}
+TensorRT SDK provides APIs for optimizing and deploying machine learning inference on NVIDIA GPUs, seamlessly integrating with training frameworks like TensorFlow, PyTorch, and MXNet. It enhances neural network performance by leveraging lower-precision data types such as FP16 and INT8, improving efficiency while maintaining accuracy \cite{TensorRT-8.4.3}. TensorRT supports two quantization methods: implicit (automatic) and explicit (manual) quantization, which are mutually exclusive.  
+
+\subsection{Implicit Quantization (PTQ)}\label{PTQ}
+Implicit quantization is primarily used for PTQ, where the TensorRT builder applies quantization during model conversion via dynamic calibration without modifying the model. In this work, we use \textit{trtexec}, a TensorRT CLI tool that acts as a wrapper around the TensorRT C++ and Python APIs to facilitate model conversion, benchmarking, and profiling. Specifically, we use trtexec to convert a pre-trained PyTorch model to ONNX and then to TensorRT. This approach is limited to INT8 precision and does not explicitly enforce precision levels. Instead, TensorRT dynamically selects the optimal precision during inference, utilizing INT8 where beneficial and falling back to FP32 or FP16 when necessary. For FP16 and INT8, TensorRT offloads computations to Tensor Cores, ensuring high-throughput execution of matrix operations. INT8 activations are scaled using calibration-generated dynamic ranges for accurate representation.
+% \newpage
+\begin{lstlisting}[language=Python, caption={TensorRT Implicit Quantization APIs}]
+    # Create TensorRT builder and config
+    builder = trt.Builder(trt.Logger(trt.Logger.WARNING))
+    config = builder.create_builder_config()
+    
+    # TensorRT will infer dynamic ranges
+    config.set_flag(trt.BuilderFlag.INT8)  
+    
+    # Calibration set-up
+    calibrator = Int8EntropyCalibrator(calib_dataloader)
+    config.int8_calibrator = calibrator
+    
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, caption={trtexec Command for Implicit Quantization}]
+    ./trtexec \
+    --onnx=model.onnx \
+    --fp16 \
+    --int8 \
+    --useSpinWait \
+    --calib=calibration_data.cache \
+    --saveEngine=model.trt
+\end{lstlisting}
+
+\subsection{Explicit Quantization (QAT)}\label{QAT}
+Explicit quantization is used for QAT, where users manually insert IQuantizeLayer (Q) and IDequantizeLayer (DQ) nodes during training, allowing the model to adapt to low-precision arithmetic. This approach provides finer control over precision and accuracy, ensuring better quantization robustness. NVIDIA’s PyTorch-Quantization Toolkit \cite{nvidia_pytorch_quantization} facilitates QAT by adding QDQ nodes to pre-trained models before exporting them to ONNX and TensorRT. ONNX is an open-source format that ensures interoperability across deep learning frameworks, enabling seamless integration with TensorRT for efficient low-precision inference. The \textit{TensorQuantizer} module is central to the API, handling tensor quantization, simulated quantization, and statistic collection. It works with \textit{QuantDescriptor}, which defines the quantization method for a tensor. Built on top of TensorQuantizer are \textit{quantized modules}, designed as drop-in replacements for PyTorch’s full-precision counterparts. APIs used for explicit quantization \cite{nvidia_ptq_userguide}:
+
+\begin{lstlisting}[label=explicit, language=Python, caption={Code snippet of quantized modules}]
+# PyTorch's module
+fc1 = nn.Linear(in_features, out_features, bias=True)
+conv1 = nn.Conv2d(in_channels, out_channels, kernel_size)
+
+# Quantized version
+quant_fc1 = quant_nn.Linear(
+    in_features, out_features, bias=True,
+    quant_desc_input=tensor_quant.QUANT_DESC_8BIT_PER_TENSOR,
+    quant_desc_weight=tensor_quant.QUANT_DESC_8BIT_LINEAR_WEIGHT_PER_ROW)
+quant_conv1 = quant_nn.Conv2d(
+    in_channels, out_channels, kernel_size,
+    quant_desc_input=tensor_quant.QUANT_DESC_8BIT_PER_TENSOR,
+    quant_desc_weight=tensor_quant.QUANT_DESC_8BIT_CONV2D_WEIGHT_PER_CHANNEL)
+\end{lstlisting}

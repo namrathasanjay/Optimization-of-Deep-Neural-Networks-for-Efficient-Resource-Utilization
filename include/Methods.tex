@@ -1,81 +1,191 @@
 % CREATED BY DAVID FRISK, 2016
-\chapter{Methods}
-This chapter describes the approach used to solve the underlying problem of the thesis as described in the objective section. It also provides details of gradient based sensitivity analysis and channel pruning compression technique, that is employed using pytorch-quantization toolkit by TensorRT.
-
-\subsection{Setup}
-The expirementation was carried out an a jupyter notebook server, with a PyTorch-image in a kubernete pod which is hosted on AWS EC2's instance has backend Nvidia Tesla T4 GPU. To exploit the parallelism of the GPU, CUDA a parallel computing platform and programming model that focuses on general computing on GPUs was employed. PyTorch, is a Python open-source deep learning framework that has two key features. Firstly, it is really good at tensor computation that can be accelerated using GPUs. Secondly, PyTorch allows to build deep neural networks on a tape-based autograd system and has a dynamic computation graph. The framework natively supports CUDA which can be accessed in the \textit{torch.cuda} library. 
-
-\subsection{Dataset}
-Two datasets were used that are widely used by researchers in the deep learning domain for image classification, i.e CIFAR10 and Imagenet. 
-\begin{itemize}
-    \item \textbf{CIFAR10} : is an established computer-vision dataset used for object recognition. It is a subset of the 80 million tiny images dataset and consists of 60,000 32x32 color images containing one of 10 object classes, with 6000 images per class.\\
-    \item \textbf{ImageNet}: is a large visual database designed for use in visual object recognition software research. the ImageNet project runs an annual software contest, the ImageNet Large Scale Visual Recognition Challenge (ILSVRC), where software programs compete to correctly classify and detect objects and scenes. ImageNet Large Scale Visual Recognition Challenge 2012 (ILSVRC2012) mini dataset available on \href{https://www.kaggle.com/whitemoon/miniimagenet}{Kaggle}. The dataset is a subset of the ImageNet 10 million images, it consists of 1000 object classes with 30-50, 224x224 color images per class. 
-\end{itemize}
-
-\subsection{Profiling}
-PyTorch includes a simple \textit{profiler} API, this was used to measure the inference time and memory consumption of model's operators. The performance metrics used to evaluate the model on 3 different optimization algorithms intended to effectively utilize the hardware resource are as follows:\\
-\begin{itemize}
-    \item \textbf{Accuracy}: it is defined as the percentage of correct predictions for the test data. It can be calculated easily by dividing the number of correct predictions by the number of total predictions.
-    \begin{equation*}
-     \textit{Accuracy} = \frac{\text {Number of correct predictions}}{\text{Total number of predictions}}
-    \end{equation*}
-    \item \textbf{Latency}: the network latency is one of the most crucial aspects of deploying a deep network into a production environment. Most real-world applications require fast inference time or latency, varying anywhere from a few milliseconds to one second. Latency can be termed as the time it takes to propagate a single image through the target network, measured in milliseconds (ms). \\
-    \item \textbf{Model size}: how much memory do we need to store/transmit the model for prediction, measured in megabytes (MB). \\
-    \item \textbf{Throughput}: how many inferences can be delivered given the size of the deep learning network created or deployed, measured in frames per second (FPS). To measure throughput we perform the following two steps:
-    \begin{itemize}
-     \item we estimate the optimal batch size that allows for maximum parallelism
-     \item given this optimal batch size, we measure the number of instances the network can process in one second.
-    \end{itemize}
-   Determine the optimal batch size by reaching the memory limit of our GPU for the given data type, i.e  increasing the batch size until Run Time error is achieved. This identifies the largest batch size the GPU can process, for our neural network model and the input data it processes. Upon finding the optimal batch size, calculate the actual throughput. To this end, 100 batches are processed and then use the following formula:
-       \begin{equation*}
-     \textit{Throughput} = \frac{\text {Number of batches X Batch size}}{\text{Total time in seconds}}
-    \end{equation*}
-\end{itemize}
+\chapter{Methods}\label{methods}
+This chapter discusses gradient-based mixed-precision quantization, as well as the workflow and implementation details thereof.
 
 
+\section{AI Frameworks}\label{AIframework}
+Deploying deep learning models in real-world applications requires an optimized pipeline for training, quantization, and inference. This study leverages PyTorch, TensorRT, and the NVIDIA's PyTorch-Quantization toolkit to develop, quantize, and optimize deep neural networks. PyTorch is a widely used deep learning framework that supports flexible model development, automatic differentiation, and GPU acceleration. In this work, PyTorch serves as the primary framework for training the baseline full-precision model using FP32 arithmetic. PyTorch supports PTQ and QAT by simulating low-bit precision inference using fake quantization layers. However, PyTorch’s quantization framework is primarily optimized for CPU execution, relying on FBGEMM and QNNPACK backends for INT8 inference on x86 and ARM architectures \cite{pytorch_quantization}. It does not natively support GPU-based QAT or TensorRT integration. For this reason, this work employs NVIDIA TensorRT, a high-performance deep learning inference engine designed for hardware-accelerated INT8 and FP16 execution on NVIDIA GPUs. TensorRT utilizes CUDA-optimized kernels and NVIDIA Tensor Cores to accelerate matrix operations. Tensor Cores enable mixed-precision computation, allowing layers to execute at lower precision (FP16/INT8) while maintaining numerical stability.  TensorRT supports both PTQ-based calibration and simulated QAT inference using the PyTorch-Quantization Toolkit \cite{nvidia_pytorch_quantization}, making it a highly-flexible inference solution. To facilitate deployment in TensorRT, pre-trained PyTorch models are first converted to the ONNX format, which serves as an interoperability standard between deep learning frameworks and inference engines. ONNX enables TensorRT-specific optimizations, including precision calibration, kernel tuning, and layer fusion, which leverage CUDA-accelerated operations. By mapping computationally intensive layers onto optimized CUDA kernels and Tensor Cores, TensorRT ensures efficient execution in mixed-precision inference. These optimizations significantly reduce inference latency, maximize GPU utilization, and enable real-time deployment of deep learning models in production environments.
 
-\newpage\section{Optimization}
-The methods used in this thesis to optimize the covolutional neural network models are as follows. The first method is the post training quantization that is constructed using the above mentioned quantization scheme. 
+\section{Quantization Techniques}
+In our thesis work, we apply two popular methods for model quantization. One is Quantization Aware Training (QAT), which requires model training, and the other is Post Training Quantization (PTQ), which requires only a small amount of time for calibration.
+
+\subsection{Post Training Quantization}
+Unlike QAT, PTQ does not require fine-tuning to preserve accuracy. Instead, a small calibration dataset, typically a subset of the validation set, is used to compute scale values for each tensor in the network. This process begins by running inference on the calibration dataset using the pre-trained model in FP32, during which activation histograms are collected. These histograms capture the range and distribution of activations (layer outputs) and provide statistical insights necessary for quantization. Once the activation statistics are gathered, multiple quantized distributions are generated using different saturation thresholds. Activations are converted into INT8 format while experimenting with varying thresholds to determine an optimal balance between discretization (coarser representation) and truncation errors (clamping out-of-range values). The final scale value is selected based on this analysis, ensuring that quantization minimizes information loss while maintaining inference accuracy. \\ \\For calibration, this work employs \textit{Entropy} calibration, the default and recommended strategy in TensorRT. Since calibration can be computationally expensive, TensorRT provides the capability to cache and reuse calibration tables, which significantly accelerates redeployment when running the same model on identical hardware. Beyond activations, TensorRT also quantizes weights using symmetric quantization or uniform scale quantization as discussed in section \ref{quantizationdesign scheme}. The scale factor for weight tensors is determined based on their maximum absolute value, and for layers such as Convolution and FC layers, per-channel quantization is applied to preserve precision. Once calibration is complete, the pre-trained model is converted to ONNX format, from which TensorRT generates an INT8 inference engine. This engine is then used to perform quantized inference, allowing for the evaluation of model accuracy and computational performance in INT8 format. In addition to INT8 inference, this work also explores FP16 inference to assess performance trade-offs. Unlike INT8 quantization, FP16 inference does not require calibration since the model retains its original floating-point range. The entire PTQ workflow is illustrated in Figure~\ref{fig:PTQ}, depicting the transition from FP32 to a fully quantized deployment-ready model in TensorRT.
+ 
+\begin{figure}[h] 
+    \centering
+     \includegraphics[scale=0.85]
+     {figure/PTQ_methodology.PNG}
+     \caption {Post Training Quantization Workflow} 
+     \label{fig:PTQ}
+\end{figure}
+
+\newpage
+\subsection{Quantization Aware Training}
+QAT differs from PTQ by integrating quantization operations into the training phase itself. Instead of applying calibration after training, QAT simulates the effects of quantization within the forward pass, allowing the model to adapt to lower precision while mitigating accuracy degradation. This ensures that the network learns quantization-friendly representations, leading to improved performance during inference. The QAT process begins with a standard PyTorch pre-trained model, which is modified to introduce Quantize-Dequantize (QDQ) nodes, as illustrated in Figure~\ref{fig:QAT}. The left side of the figure represents the original PyTorch model, where all computations are performed in FP32. In contrast, the right side shows the QAT-modified version, where quantization nodes have been inserted. These QDQ nodes simulate INT8 quantization effects while keeping FP32 computation for backpropagation, enabling the model to adjust to quantization-induced errors. \\ 
+
+\begin{figure}[h] 
+    \centering
+     \includegraphics[scale=0.8]{figure/QAT-workflow.PNG}
+     \caption {pre-trained model network before and after undergoing QAT.} 
+     \label{fig:QAT}
+\end{figure}
+
+This work utilizes the PyTorch-Quantization Toolkit \cite{nvidia_pytorch_quantization}, which provides APIs for training and evaluating quantized models. The process starts with \\ \textit{quant\_modules.initialize()}, ensuring quantized modules replace their FP32 counterparts. We focus on quantizing convolution, FC, pooling, and residual layers, replacing them with their quantized equivalents—QuantConv2d [\ref{explicit}], QuantLinear [\ref{explicit}], QuantPooling, and QuantResidual.
+In the QAT-modified model, right side of Figure~\ref{fig:QAT}, the QuantConv2d module encapsulates standard Conv2d operations while adding quantization nodes around both inputs and weights. Weights and activations are quantized to INT8, used in computation, and then de-quantized back to FP32 before continuing through the network. Additionally, batch normalization layers are fused into convolution layers to stabilize activations and prevent discrepancies between training and inference. \newline \newline  Once fine-tuning is complete, the quantized model is exported to ONNX format, preserving the learned scale factors. The ONNX model is then processed using NVIDIA TensorRT, which generates an optimized INT8 inference engine. However, TensorRT does not support pre-quantized ONNX models with direct INT8 tensors or quantized operators. Instead, it expects models to use QuantizeLinear and DequantizeLinear operators for its own quantization optimizations. This limitation is particularly relevant for our gradient-based quantization method, where INT4-scale representation is used. Since TensorRT does not support INT4 computations, these models are evaluated in PyTorch instead. Finally, the optimized QAT-trained model is deployed for inference, leveraging hardware acceleration such as Tensor Cores. The QAT workflow in Figure~\ref{fig:QAT_workflow} outlines the transition from pre-training, quantization-aware fine-tuning, ONNX conversion, TensorRT optimization, and final deployment.
+
+\begin{figure}[h] 
+    \centering
+     \includegraphics[scale=0.65]{figure/TensorRT_deployment.PNG}
+     \caption {TensorRT deployment workflow for QAT models} 
+     \label{fig:QAT_workflow} 
+\end{figure}
+\newpage
+\subsection{Gradient-Based Quantization}\label{gbq}
+Mixed-precision quantization involves assigning different bit-widths (2, 4, or 8 bits) to different layers of a neural network. This approach enables finer control over the trade-off between model compression and accuracy compared to uniform quantization, which applies the same precision (typically 8-bit) across all layers. The rationale is that not all layers contribute equally to the final output, layers that are more sensitive to quantization errors benefit from higher precision, while others can be quantized more aggressively. In this work, we implement a mixed-precision quantization framework guided by a gradient-based sensitivity analysis, inspired by the approach proposed in \cite{PTQMP-2023}. Similar to their method, we estimate layer-wise sensitivity using first-order gradient information, which is computationally efficient and scalable compared to second-order methods such as HAWQ~\cite{HAWQDong-2019}, which rely on expensive Hessian eigenvalue computations. The procedure for estimating layer sensitivities is described in Algorithm~\ref{alg:sensitivity}. Using the resulting sensitivity scores, a constrained optimization strategy based on a Pareto frontier is applied to assign bit-widths across layers, subject to a model size constraint. This approach eliminates the need for manual tuning while ensuring minimal accuracy degradation. This optimization method is detailed in Algorithm~\ref{alg:dp_optimize}. The proposed method is applied to ResNet50, MobileNetV2, and FCN-ResNet18 architectures. The resulting layer-wise bit-width configurations for 4MP and 2MP settings are presented and evaluated in Section~\ref{results}.
 
 
+\subsubsection{Gradient-Based Sensitivity Analysis}
+To enable sensitivity-aware quantization, this thesis employs a perturbation-based sensitivity analysis method. Small Gaussian noise perturbations are introduced to the weights of each layer, and the impact on the loss function is measured via the L1 norm of the resulting first-order gradients.\\
 
+Given a neural network with parameters $W = \{W_1, W_2, \dots, W_L\}$, where $W_l$ denotes the weights of the $l^{th}$ layer, a small perturbation $\delta W_l$ is sampled as:
+\begin{equation}
+W_l' = W_l + \delta W_l, \quad \delta W_l \sim \mathcal{N}(0, \sigma^2), \quad \sigma = \frac{\epsilon}{\|W_l\|}
+\end{equation}
+The scaling factor $\sigma$ ensures uniform perturbation strength across layers of varying parameter scales. Sensitivity is quantified using the L1 norm of the gradient of the loss with respect to the perturbed weights:
+\begin{equation}
+S_l = \left\| \nabla_{W_l'} \mathcal{L} \right\|_1 = \sum_{i=1}^{n} \left| \frac{\partial \mathcal{L}}{\partial W_l'^i} \right|
+\end{equation}\\ \\
+To reduce variance from individual perturbations, we average the sensitivity across $N$ trials:
+\begin{equation}
+S_l = \frac{1}{N} \sum_{j=1}^{N} \left\| \nabla_{W_l'}^{(j)} \mathcal{L} \right\|_1
+\end{equation}
 
-\begin{algorithm}
-\caption{Another algorithm with caption}\label{alg:three}
-\KwData{Write here the required data}
-\KwResult{Write here the expected result}
- initialization\;
- \While{While condition}{
-  instructions\;
-  \eIf{condition}{
-   instructions1\;
-   instructions2\;
-   }{
-   instructions3\;
+The L1 norm is used for its simplicity and robustness to outliers; a higher L1 norm reflects greater sensitivity of the loss to weight perturbations, indicating that the corresponding layer should retain higher precision. Conversely, layers with lower L1 norms are less sensitive to perturbations and can be quantized more aggressively using lower precision.
+
+\begin{algorithm}[H]
+\caption{Perturbation-Based Sensitivity Estimation}
+\label{alg:sensitivity}
+\KwIn{Model $f(W)$, dataset $D$, loss function $\mathcal{L}$, perturbation scale $\epsilon$, number of samples $N$}
+\KwOut{Layer-wise sensitivities $S_l$, parameter sizes $P_l$}
+
+Set model to evaluation mode\;
+
+\For{each layer $l$ in $f(W)$}{
+  \If{layer is Conv2D or Linear}{
+    Save original weights $W_l$\;
+    Compute parameter size $P_l \gets \text{size}(W_l)$\;
+    Initialize $S_l \gets 0$\;
+
+    \For{a batch $(x, y)$ in $D$}{
+      \For{$i \gets 1$ \KwTo $N$}{
+        Apply perturbation: $W_l' = W_l + \delta W_l$, with $\delta W_l \sim \mathcal{N}(0, \epsilon / \|W_l\|)$\;
+        Compute loss $\mathcal{L} = \mathcal{L}(f(x; W'), y)$\;
+        Zero gradients and backpropagate\;
+        $S_l \gets S_l + \|\nabla_{W_l'} \mathcal{L}\|_1$\;
+        Restore $W_l$\;
+      }
+      \textbf{break} %\tcp*[r]{Use only one batch}
+    }
+
+    Normalize: $S_l \gets S_l / N$\;
   }
- }
+}
+
+\Return $S_l$, $P_l$\;
+
 \end{algorithm}
 
+\subsubsection{Bit-Width Allocation Using Pareto Frontier}
+Once sensitivity scores $S_l$ are computed for each layer, a Pareto-frontier based approach is used to determine optimal bit-width allocation. This ensures that layers with higher sensitivity are assigned higher precision, while less sensitive layers are quantized more aggressively, minimizing accuracy loss under a given model size constraint~\cite{HAWQV2-2019}.
 
-\if
-Deep learning deployment on the edge for real-time inference is key to many application areas. It significantly reduces the cost of communicating with the cloud in terms of network bandwidth, network latency, and power consumption. However, edge devices have limited memory, computing resources, and power. This means that a deep learning network must be optimized for embedded deployment. INT8 quantization has become a popular approach for such optimizations not only for machine learning frameworks like TensorFlow and PyTorch for training the neural networks, but also for inference at the hardware toolchains like NVIDIA TensorRT and Xilinx DNNDK—mainly because INT8 uses 8-bit integers instead of floating-point numbers and integer math instead of floating-point math, reducing both memory and computing requirements.
-For this thesis work, machine learning framework PyTorch is utilized for performing quantization and the targetted device being GPU, to test the performance of model upon quantization, CUDA is used, where the model is evaluated for inference on Nvidia Tesla series GPU on AWS cloud platform. \newline
+The allocation is formulated as a constrained optimization problem:
+\begin{equation}
+\mathop{\min}\limits_{\{b_\ell\}_\ell} \sum_{\ell} S_\ell \times \frac{1}{b_\ell}, \quad \text{subject to} \quad \sum_{\ell} P_\ell \times \frac{b_\ell}{8} \leq M
+\end{equation}
+Here, $b_l$ is the bit-width assigned to layer $l$, $S_l$ is its sensitivity score, $P_l$ is the number of parameters, and $M$ is the total model size constraint.
 
-We can divide the optimization of neural networks for efficient inference into two parts that is a default quantization or a fixed-point quantization that converts floating point operations to integer 8 following a basic pipeline for quantization. The second part is for improving accuracy upon quantization. Some papers suggest the accuracy can be improved by identifying the loss of information upon quantization, by measuring using a  Kullback-Leibler divergence \cite{Migacz} (also known as relative entropy or information divergence). KL divergence measures the amount of information lost when approximating a given encoding. Another approach is to analyze the noise introduced by quantization of weights and activations in terms of signal-to-quantization noise ratio (SQNR) \cite{meller2019same}. By inspecting the effect of channel-scaling on SQNR and introduces an equalization procedure which, under some constraints, tries to scale each output channel such that its range matches that of the dominant channel. Equalization reduces the layer SQNR and then apply equalization iteratively layer-by-layer and empirically overall post-quantization degradation of the network is decreased.
+The Pareto frontier is used to select trade-offs where no other configuration achieves both lower accuracy loss and smaller model size. This automated strategy removes the need for manual bit-width tuning and supports precision-efficient quantization under deployment constraints.\\
 
+\begin{algorithm}[H]
+\caption{Bit-Width Allocation with Pareto Optimization}
+\label{alg:dp_optimize}
+\KwIn{Sensitivities $S_l$, parameter sizes $P_l$, bit-width options $B$, target model size $M$}
+\KwOut{Best and Pareto-optimal configurations}
 
-\subsection{Default quantization}
-Default Quantization scheme is designed to do a fast, accurate 8-bit quantization of neural networks with uniform precision. We perform a uniform asymmetric quantization scheme to convert floating point operations to fixed point Int8 operations. As explained in section \ref{uniform} Our quantization scheme (mapping between real \& quantized numbers) requires the following:
-\begin{itemize}
-    \item It should be linear (or affine). If it isn’t, then the result of fixed-point calculations won’t directly map back to real numbers.
-    \item It allows us to always represent 0.f accurately. If we quantize and dequantize any real value, only 256 (or generally, $2^B$) of them will return the exact the same number, while all others will suffer some precision loss. If we ensure that 0.f is one of these 256 values , it turns out that DNNs can be quantized more accurately. Besides, having 0 map to another value that’s higher/lower than zero will introduce a bias in the quantization scheme \ref{uniformaffine}.
-\end{itemize}
-So our quantization scheme will simply be a shifting and scaling of the real number to a quantized number. For a given set of real values, we want the minimum/maximum real values in this range [rmin, rmax] to map to the minimum/maximum integer values [0, $2^B$-1] respectively, with everything in between linearly distributed. We introduce fake quantization while performing quant-dequant on the consecutive neural network layers. Which means 32 bits floating points with quant-dequant operation to simulate 8 bit integer. Where each tensor will have data type (dtype) 'float32', but there would be at most 256 (2$^8$) unique values in it. We use this fake quantization method to simulate INT8 because Pytorch doesn't support 'torch.quint8' quantized data type conversion for target hardware GPU inference, it only supports for CPU inference. 
-In our algorithm we import the pre-trained model from torch vision trained on imagenet dataset. Because the weights of a pre-trained network are constant, we can convert and store them in quantized form beforehand, with their exact ranges known to us. The input to a layer, and equivalently the output of a preceding layer, are also quantized with their own separate parameters. In order to quantize a set of numbers we need to first find their ranges for calibration. Calibration means passing data samples to the quantizer and deciding the best rmax for activations. For this we use validation set of CIFAR10 and Imagenet-mini datasets to select random samples of data. Additionally we also change the logic of the layers Conv2D and ReLU, to take inputs of quantized tensors while evaluating the model inplace of full-precision weights and activations. 
+Initialize DP table with $dp[0][0] \gets (0, \{\})$\;
 
-\subsection{Accurace-aware quantization}
-Once we are done with quantization scheme as mentioned above, based on the performance we can improve the accuracy of the model by implementing a mixed precision quantization. The key idea behind mixed-precision quantization is that not all layers of a convolutional network are equally “sensitive” to quantization. A naıve mixed-precision quantization method can be computationally expensive, as the search space for determining the precision of each layer is exponential in the number of layers. To address this, \cite{wang2019haq} uses NAS/RL based search algorithm to explore the configuration space. However, these searching methods can be expensive and are often sensitive to the hyper-parameters and the initialization of the RL based algorithm. Alternatively, the recent work of\cite{wang2019haq, dong2019hawq, dong2019hawqv2} introduces a Hessian based method, where the bit precision setting is based on the second-order sensitivity of each layer. However, this approach is implemented using quantization aware training where the quantized model was further fine-tuned and retrained. The state-of-art for mixed precision quantization in post quantization approach is the works of\cite{cai2020zeroq} wherea good sensitivity metric is to use Kullback-Leibler (KL) divergence between
-the original model and the quantized model. Our implementation is inspired by this approach. 
-\colorbox{blue}{explain algorithm and implementation}
+\For{each layer $l$}{
+  \For{each $(s, \text{config})$ in previous table}{
+    \For{each $b \in B$}{
+      Compute size: $s' = s + P_l \cdot (b / 8)$\;
+      \If{$s' \leq M$}{
+        Compute loss: $L = S_l / b$\;
+        \If{$s'$ not seen or loss improves}{
+          Store $(L, \text{updated config})$ in $dp$\;
+        }
+      }
+    }
+  }
+}
 
-\fi
+Collect configurations from final DP table\;\\
+Sort by total loss $L$\;\\
+Normalize losses to percentiles\;\\
+\Return configuration with lowest $L$ and full Pareto frontier\;
+\end{algorithm}
+
+\section{Quantization Implementation}
+This section describes the quantization APIs and modifications required for implementing QAT with TensorRT and PyTorch-Quantization Toolkit. We discuss standard quantization modules, introduce custom modifications for mixed-precision quantization, and outline calibration and model export steps for deployment.
+
+\subsection{Quantization APIs}
+TensorRT explicit quantization outlines best practices for optimal placement of QDQ nodes, as their positioning plays a crucial role in model performance. It enables QAT-based deployment with 8-bit integer quantization, leveraging Tensor Cores for efficient execution. However, it does not support models trained with bit-widths lower than 8. Although the PyTorch-Quantization Toolkit provides APIs for custom quantization at lower bit-widths, it lacks direct compatibility for hardware deployment.
+
+\subsubsection{Initialization and Setup}
+The quantization setup begins by calling \texttt{quant\_modules.initialize()}, which replaces standard FP32 modules in the model with their quantized counterparts. This transformation can be reverted, if necessary, using \texttt{quant\_modules.deactivate()}, thereby restoring the model to its original FP32 configuration.
+
+\subsubsection{Quantized Modules}
+We quantize layers such as convolution, FC, pooling, and residual layers. As an example, we consider the Conv2d layer. Listing \ref{defaultconv} describes the default QuantConv2d\cite{nvidia_pytorch_quantization} module provided by the toolkit, used for uniform-precision 8-bit per-channel quantization. However, customization is necessary for layers that are not natively supported, such as skip connections in ResNet-50 and inverted residual layers in MobileNetV2.
+
+\begin{lstlisting}[label=defaultconv,language=Python, caption=Default QuantConv2d (8-bit Per-Channel Quantization)]
+class QuantConv2d(_QuantConvNd):
+    default_quant_desc_weight = tensor_quant.QUANT_DESC_8BIT_CONV2D_WEIGHT_PER_CHANNEL
+
+    def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, ...):
+        quant_desc_input, quant_desc_weight = _utils.pop_quant_desc_in_kwargs(self.__class__, **kwargs)
+        super(QuantConv2d, self).__init__(in_channels, out_channels, kernel_size, stride, padding, ..., 
+                                          quant_desc_input=quant_desc_input, quant_desc_weight=quant_desc_weight)
+
+    def forward(self, input):
+        # Implicit quantization via _quant()
+        quant_input, quant_weight = self._quant(input)
+        return F.conv2d(quant_input, quant_weight, self.bias, self.stride, self.padding, self.dilation, self.groups)
+\end{lstlisting}
+\vspace{2em}
+\textbf{Customization for Mixed-Precision Quantization:}
+To support mixed-precision quantization, modifications are required to enable configurable bit-widths beyond the default uniform 8-bit quantization. Listing~\ref{mpconv} presents a customized \texttt{QuantConv2d} module, referred to as \texttt{NewQuantConv2d}, designed to enable dynamic bit-width assignment. In this customized module, quantization is explicitly controlled using separate \texttt{TensorQuantizer} instances for inputs and weights. These are configured through \texttt{QuantDescriptor} definitions, replacing the default per-channel 8-bit quantization used in the original \texttt{QuantConv2d}. Unlike the default implementation, which automatically retrieves quantization descriptors, this customized version supports runtime updates via the \texttt{update\_num\_bits()} function, allowing flexible bit-width control per layer. This configurability is essential in mixed-precision settings, where different layers may benefit from varying levels of quantization precision. To integrate the bit-width configuration into the training workflow, each layer’s precision is updated at runtime based on the layer-wise allocation produced by the Pareto-optimized sensitivity analysis described in Section~\ref{gbq}. For each layer, the \texttt{update\_num\_bits()} function is called prior to training or fine-tuning, setting the input and weight precision according to its assigned bit-width. This enables a dynamic and flexible mixed-precision training environment using the toolkit, where layers operate with independent precision levels (e.g., 2-bit weights, 8-bit activations). \newpage
+
+\begin{lstlisting}[label=mpconv,language=Python, caption=Custom QuantConv2d with bit-width configuration support]
+class NewQuantConv2d(nn.Conv2d):
+    def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, ...):
+        super(QuantConv2d, self).__init__(...)
+        
+        # Explicitly define quantizers
+        self.input_quantizer = TensorQuantizer(QuantDescriptor(num_bits=8, calib_method='entropy', learn_amax=True))
+        self.weight_quantizer = TensorQuantizer(QuantDescriptor(num_bits=8, calib_method='entropy', learn_amax=True))
+
+    def update_num_bits(self, num_bits_input, num_bits_weight):
+        # Allow dynamic bit-width updates
+        self.input_quantizer.quant_desc = QuantDescriptor(num_bits=num_bits_input, ...)
+        self.weight_quantizer.quant_desc = QuantDescriptor(num_bits=num_bits_weight, ...)
+\end{lstlisting}
+
+\subsubsection{Calibration and Scale Computation}
+The calibration process involves two key steps: First, \texttt{compute\_amax()} is used to load calibration results for all \texttt{TensorQuantizer} modules by determining the absolute maximum values of tensors. If a \texttt{MaxCalibrator} is used, it directly retrieves precomputed values; otherwise, additional calibration parameters may be applied to compute appropriate scale factors. Next, \texttt{collect\_stats()} temporarily disables quantization and enables calibration mode to process a specified number of batches. During this phase, sample data is passed through the network to collect activation distributions necessary for accurate scale computation. Once the statistics are gathered, the function disables calibration mode and re-enables quantization, preparing the model for deployment.
+
+\subsubsection{Model Conversion and Export}
+After training with quantization-aware modifications, the model is converted to ONNX format, enabling deployment compatibility. \texttt{TensorQuantizer} is configured to use fake quantization by setting: \texttt{quant\_nn.TensorQuantizer.use\_fb\_fake\_quant = True}. The ONNX model is then optimized and converted into a TensorRT engine using the \texttt{trtexec} CLI tool, ensuring efficient INT8 execution on NVIDIA Tesla T4 GPU.
+
+\subsubsection{Model Inference}
+In the evaluation process, deserialization is performed by loading a precompiled TensorRT engine from disk using: \\
+\texttt{trt.Runtime(TRT\_LOGGER).deserialize\_cuda\_engine(f.read())}, allowing execution without re-compilation. Once deserialized, an execution context is created to manage dynamic batch sizes by setting the appropriate input shape. During inference, GPU memory is allocated for input and output tensors, and data is transferred using \texttt{cuda.memcpy\_htod\_async()} and \texttt{cuda.memcpy\_dtoh\_async()} for efficient communication. The inference is executed using \texttt{context.execute\_v2()}, and latency, throughput, and accuracy are measured to assess model performance across different batch sizes. Synchronization with \texttt{cuda.Stream()} ensures efficient GPU utilization, minimizing execution overhead.

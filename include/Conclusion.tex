@@ -1,8 +1,7 @@
 % CREATED BY DAVID FRISK, 2016
-\chapter{Conclusion}
+\chapter{Conclusion}\label{conclusion}
 
-You may consider to instead divide this chapter into discussion of the results and a summary. 
+In this work, low-bit quantization techniques were explored to improve the efficiency of deep neural networks for image classification and semantic segmentation tasks. MobileNetV2 and ResNet50 were used for classification on Mini-Imagenet dataset, while FCN-ResNet18 was used for segmentation on the Cityscapes dataset. The baseline models were first trained using standard 32-bit floating point precision, and then evaluated under various quantization strategies. PTQ and QAT were applied as standard 8-bit quantization methods. The models were further evaluated using low-bit mixed precision quantization, where layer-wise first-order sensitivity analysis was used to guide precision assignment. Several bit-width combinations (2, 4, 6, and 8) were tested and compared against the uniform 8-bit PTQ and QAT configurations. The results showed that mixed precision quantization achieved comparable performance to 8-bit QAT, while offering greater compression. However, aggressive quantization of activations to 4 bits led to significant accuracy degradation, particularly in MobileNetV2 and FCN-ResNet18. Sensitivity-based bit assignment proved more effective than uniform fixed-precision allocation, but the overall accuracy differences were marginal. Although the experiments were conducted on a cloud-based Tesla T4 GPU, the findings provide a strong foundation for deploying quantized models on edge hardware that supports integer-based computation, such as mobile devices, embedded systems, and FPGAs.
 
-\section{Discussion}
 
-\section{Conclusion}
+
